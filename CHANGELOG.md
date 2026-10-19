@@ -11,8 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Nothing yet.
 
-## [0.1.0] - {{DATE}}
+## [0.1.0] - 2026-10-19
 
 ### Added
 
-- Initial release: {{RELEASE_NOTES}}.
+- Initial release: `userscripts/nyaa-magnet-multicopy.user.js`, a Tampermonkey
+  script that ticks torrents on nyaa.si list pages and copies every selected
+  magnet link as one newline-separated block.
+- A README covering what the repo holds, install, and usage.
