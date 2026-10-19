@@ -1,45 +1,60 @@
-# monkeyscripts
-
-A collection of Tampermonkey userscripts, kept in one place so they are easy to
-find, install, and update.
-
-## What it is
-
-| Script | What it does |
-|---|---|
-| `userscripts/nyaa-magnet-multicopy.user.js` | Tick torrents on nyaa.si list pages and copy every magnet link at once. |
-
-## Why
-
-Nyaa.si gives you one magnet link at a time, behind a per-torrent page or one
-click per row. This script adds a checkbox to every row of the torrent table
-and a single copy button, so a batch of magnets lands on the clipboard as one
-newline-separated block you can paste straight into a download client.
+<h1 align="center">monkeyscripts</h1>
+<p align="center"><strong>Collects my daily-driver userscripts for Tampermonkey users — vanilla JavaScript.</strong></p>
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/nathwn12/monkeyscripts" alt="License" /></a>
+  <img src="https://img.shields.io/github/languages/top/nathwn12/monkeyscripts" alt="Language" />
+  <img src="https://img.shields.io/badge/platform-chrome--brave-2b3137?logo=googlechrome&logoColor=white" alt="Platform" />
+</p>
 
 ## Install
 
-1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/)
-   or [Violentmonkey](https://violentmonkey.github.io/get-it/).
-2. Open the manager's dashboard and create a new script.
-3. Paste the contents of `userscripts/nyaa-magnet-multicopy.user.js` over the
-   template, then save.
+Install Tampermonkey in Chrome or Brave, then paste the script URL into your browser's address bar and accept Tampermonkey's install prompt:
 
-This repository is private, so a raw install URL cannot be fetched by a browser
-without credentials; update by pulling and re-pasting the file.
+```text
+https://github.com/nathwn12/monkeyscripts/raw/main/userscripts/nyaa-magnet-multicopy.user.js
+```
 
-## Usage
+No further setup: open any nyaa.si list page and the torrent table gains a checkbox column and a Copy magnets button.
 
-Open any nyaa.si list page — search results, category listings, uploads. The
-script adds:
+### Or let your AI install it
 
-- a checkbox at the start of every torrent row;
-- a select-all checkbox in the table header;
-- a "Copy magnets (n)" button above the table.
+```text
+Install the Nyaa Magnet Multi-Copy userscript from nathwn12/monkeyscripts with Tampermonkey, then prove it works.
+1. Open https://github.com/nathwn12/monkeyscripts/raw/main/userscripts/nyaa-magnet-multicopy.user.js and accept the install prompt.
+2. First run: open any nyaa.si list page; the torrent table gains a checkbox column and a Copy magnets button.
+3. Done when: the Tampermonkey dashboard lists Nyaa Magnet Multi-Copy 1.0.0 as installed, and a nyaa.si list page shows the checkbox column with the button reading Copy magnets (0).
+If it fails, stop and paste the full output; do not improvise a fix.
+```
 
-Tick the torrents you want (or the select-all box), then press the button. The
-magnet links are copied one per line, in page order, and the button reports how
-many were copied.
+### Offline or pinned
 
-## License
+Install from a saved file instead: download `userscripts/nyaa-magnet-multicopy.user.js`, enable **Allow access to file URLs** on Tampermonkey's extension details page, then drag the file into a browser window. The saved file is your pin — its `@version` line records which version you keep.
 
-MIT — see [LICENSE](LICENSE). Copyright (c) 2026 nathan.
+## Use it
+
+Open a nyaa.si list page and check the box beside each torrent you want — or the one in the table header to take every row. Press Copy magnets (N); the selected rows' magnet links are copied to the clipboard, one per line, in the order the rows appear. The button stays disabled while nothing is selected.
+
+## What you get
+
+- `userscripts/nyaa-magnet-multicopy.user.js` — checkboxes on every nyaa.si torrent row, a header select-all, and a Copy magnets button that copies the selected magnet links newline-joined.
+
+## Requirements
+
+- Chrome or Brave, with Tampermonkey installed.
+- No build step and no dependencies: the script is a single file.
+
+## Links
+
+- Repository: https://github.com/nathwn12/monkeyscripts
+- Script: [userscripts/nyaa-magnet-multicopy.user.js](userscripts/nyaa-magnet-multicopy.user.js)
+- Changelog: [CHANGELOG.md](CHANGELOG.md)
+- License: [LICENSE](LICENSE) (MIT)
+- Tampermonkey: https://www.tampermonkey.net/
+
+<!-- nathwn12 house footer: identical in every repo. Do not edit. -->
+<p align="center">
+  <a href="https://github.com/nathwn12"><img src="assets/signature.svg" width="96" alt="nathwn12" /></a>
+</p>
+<p align="center">
+  <sub>Built by <a href="https://github.com/nathwn12">nathwn12</a> · <a href="https://github.com/nathwn12?tab=repositories">All projects</a></sub>
+</p>
