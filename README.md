@@ -1,4 +1,4 @@
-<h1 align="center">monkeyscripts</h1>
+<h1 align="center">my-monkey-scripts</h1>
 <p align="center"><strong>Collects my daily-driver userscripts for Tampermonkey users — vanilla JavaScript.</strong></p>
 <p align="center">
   <img src="https://img.shields.io/badge/platform-chrome--brave-2b3137?logo=googlechrome&logoColor=white" alt="Platform" />
@@ -9,7 +9,7 @@
 Install [Tampermonkey](https://www.tampermonkey.net/) in Chrome or Brave, then open the script's raw URL in the browser and accept Tampermonkey's install prompt:
 
 ```text
-https://github.com/nathwn12/monkeyscripts/raw/main/userscripts/nyaa-magnet-multicopy.user.js
+https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-magnet-multicopy.user.js
 ```
 
 This repository is private, so the raw URL opens only for people who have access to it.
@@ -35,7 +35,7 @@ Open a nyaa.si list page and check the box beside each torrent you want — or t
 
 ## Links
 
-- Repository: https://github.com/nathwn12/monkeyscripts
+- Repository: https://github.com/nathwn12/my-monkey-scripts
 - Script: [userscripts/nyaa-magnet-multicopy.user.js](userscripts/nyaa-magnet-multicopy.user.js)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - License: [LICENSE](LICENSE) (MIT)
