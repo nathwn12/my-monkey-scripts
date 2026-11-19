@@ -7,14 +7,10 @@
 // @grant       GM_setClipboard
 // @run-at      document-end
 // ==/UserScript==
-// Adds a checkbox column and a "Copy magnets" button to nyaa.si list pages.
-// Vanilla JS, no dependencies, nothing exposed globally, no console output.
 (function () {
     'use strict';
 
-    // One-time init guard: if our bar is already present, do nothing.
     if (document.getElementById('nyaa-mc-bar')) { return; }
-    // Guard: act only when a populated torrent list exists.
     var tables = [];
     var found = document.querySelectorAll('table.torrent-list');
     for (var t = 0; t < found.length; t++) {
@@ -67,7 +63,6 @@
         }
     }
 
-    // Selection column: header cell plus one cell at the start of every row.
     for (var k = 0; k < tables.length; k++) {
         var table = tables[k];
         var headRow = table.querySelector('thead tr');
@@ -82,16 +77,11 @@
             if (!document.getElementById('nyaa-mc-selectall')) {
                 master.id = 'nyaa-mc-selectall';
             }
-            // Own the toggle so the browser's indeterminate resolution never
-            // decides: from nothing selected the click selects all, otherwise
-            // it clears the selection.
             master.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
                 setAll(checkedCount() === 0);
                 update();
-                // A canceled mouse click makes the browser restore the box's
-                // pre-click state; re-assert ours once it has done so.
                 setTimeout(update, 0);
             });
             th.appendChild(master);
@@ -117,7 +107,6 @@
         });
     }
 
-    // Control bar: first child of the container, above the table.
     var bar = document.createElement('div');
     bar.id = 'nyaa-mc-bar';
     bar.className = 'text-right';
@@ -128,7 +117,6 @@
     bar.appendChild(copyBtn);
     container.insertBefore(bar, container.firstChild);
 
-    // One write of the whole batch, first route that works wins.
     function copyText(text, onOk, onFail) {
         function viaTextarea() {
             try {
