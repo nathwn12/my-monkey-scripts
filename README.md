@@ -35,12 +35,12 @@ Open a nyaa.si list page and check the box beside each torrent you want — or t
 
 ## Links
 
-- Repository: https://github.com/nathwn12/my-monkey-scripts
+- Repository: <https://github.com/nathwn12/my-monkey-scripts>
 - Script: [userscripts/nyaa-magnet-multicopy.user.js](userscripts/nyaa-magnet-multicopy.user.js)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - License: [LICENSE](LICENSE) (MIT)
-- Tampermonkey: https://www.tampermonkey.net/
+- Tampermonkey: <https://www.tampermonkey.net/>
 
 <p align="center">
-  <sub>Built by <a href="https://github.com/nathwn12">nathwn12</a> · <a href="https://github.com/nathwn12?tab=repositories">All projects</a></sub>
+  <sub>Built by [nathwn12](https://github.com/nathwn12) · [All projects](https://github.com/nathwn12?tab=repositories)</sub>
 </p>
