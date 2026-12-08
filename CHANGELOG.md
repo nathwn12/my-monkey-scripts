@@ -13,6 +13,10 @@ Versions are per script.
 
 - Nothing yet.
 
+### Removed
+
+- Removed `userscripts/ytm-optimize.user.js`. ytm-optimize is abandoned after the A/B found no speed gain beyond the press effect.
+
 ## [ytm-optimize 1.0.0] - 2026-12-08
 
 ### Added
