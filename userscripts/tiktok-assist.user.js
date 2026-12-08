@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name        TikTok Optimizer
 // @namespace   tiktok-assist
-// @version     1.1.0
-// @description Volume memory, pause guard, and faster scrolling for TikTok.
+// @version     1.2.0
+// @description Volume memory, pause guard, faster scrolling, and comments pinning for TikTok.
 // @match       https://www.tiktok.com/*
 // @grant       GM_getValue
 // @grant       GM_setValue
@@ -27,6 +27,16 @@
         '  transition-delay: 0ms !important;',
         '  animation-duration: 80ms !important;',
         '  animation-delay: 0ms !important;',
+        '}',
+        '[data-testid="tux-web-tab-bar"],',
+        'div[class*="tux-tabbar__indicator"],',
+        'div[class*="RightPanelContainer"],',
+        'div[class*="DivRelatedTabContainer"],',
+        '[class*="DivCommentListContainer"],',
+        '[data-e2e="comment-list"],',
+        '[data-e2e="browse-comments"] {',
+        '  transition: none !important;',
+        '  animation: none !important;',
         '}'
     ].join('\n');
 
@@ -112,6 +122,70 @@
         return null;
     }
 
+    var pinRaf = 0;
+    var pinnedTabBars = new WeakSet();
+
+    function isVisible(element) {
+        if (!element || !element.isConnected) return false;
+        return element.getBoundingClientRect().height > 0;
+    }
+
+    function findVisiblePanel() {
+        var panels = document.querySelectorAll('div[class*="RightPanelContainer"]');
+        for (var i = 0; i < panels.length; i++) {
+            if (isVisible(panels[i])) return panels[i];
+        }
+        return null;
+    }
+
+    function findCommentsTab() {
+        var tabs = document.querySelectorAll('div[data-testid="tux-web-tab-bar"] button[data-testid="tux-web-tab-bar"]');
+        for (var i = 0; i < tabs.length; i++) {
+            var labels = tabs[i].querySelectorAll('span[data-testid="tux-web-text"]');
+            for (var j = 0; j < labels.length; j++) {
+                if (labels[j].textContent.trim().toLowerCase() === 'comments') return tabs[i];
+            }
+        }
+        return null;
+    }
+
+    function hasVisible(selector) {
+        var elements = document.querySelectorAll(selector);
+        for (var i = 0; i < elements.length; i++) {
+            if (isVisible(elements[i])) return true;
+        }
+        return false;
+    }
+
+    function pinComments() {
+        if (!findVisiblePanel()) return;
+        if (hasVisible('[data-e2e="comment-list"], [data-e2e="browse-comments"], [class*="DivCommentListContainer"], [data-e2e="comment-input"]')) return;
+        if (!hasVisible('div[class*="DivRelatedTabContainer"]')) return;
+        var tab = findCommentsTab();
+        if (!tab) return;
+        var tabBar = tab.closest('div[data-testid="tux-web-tab-bar"]') || tab;
+        if (pinnedTabBars.has(tabBar)) return;
+        pinnedTabBars.add(tabBar);
+        tab.click();
+    }
+
+    function schedulePin() {
+        if (pinRaf) return;
+        pinRaf = requestAnimationFrame(function () {
+            pinRaf = 0;
+            pinComments();
+        });
+    }
+
+    function startPin() {
+        if (!document.body) {
+            document.addEventListener('DOMContentLoaded', startPin, { once: true });
+            return;
+        }
+        new MutationObserver(schedulePin).observe(document.body, { childList: true, subtree: true });
+        schedulePin();
+    }
+
     function patchPause() {
         HTMLMediaElement.prototype.pause = function () {
             if (document.hidden && isTikTokVideo(this)) return;
@@ -124,4 +198,5 @@
     document.addEventListener('volumechange', onVolumeChange, { capture: true });
     new MutationObserver(function () { scan(); }).observe(document, { childList: true, subtree: true });
     scan();
+    startPin();
 })();

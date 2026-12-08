@@ -17,6 +17,12 @@ Versions are per script.
 
 - Removed `userscripts/ytm-optimize.user.js`. ytm-optimize is abandoned after the A/B found no speed gain beyond the press effect.
 
+## [tiktok-assist 1.2.0] - 2026-12-09
+
+### Added
+
+- Pins the side panel to the Comments tab on video pages with comments open, with zero transition and zero animation. The page is untouched when comments are hidden, and the script renders no UI.
+
 ## [tiktok-assist 1.1.0] - 2026-12-09
 
 ### Removed
