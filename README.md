@@ -25,6 +25,7 @@ Its `@version` tag records the version you keep.
 | Script | What it does | Version | Install |
 | --- | --- | --- | --- |
 | Nyaa Multi-Copy | Adds a checkbox to each nyaa.si torrent row and copies the selected magnet links to the clipboard. | 1.1.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
+| YTM Optimize | Adds instant press feedback to YouTube Music cards. | 1.0.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/ytm-optimize.user.js) |
 
 ## Update behavior
 
@@ -37,6 +38,7 @@ An update requires a higher `@version`.
 Each script declares its grants in its own header.
 Nyaa Multi-Copy declares `GM_setClipboard`.
 It writes to the clipboard only when you press its button.
+YTM Optimize declares `GM_addStyle`. It injects one style block and sends no data.
 The scripts send no data to a server.
 They record no telemetry.
 

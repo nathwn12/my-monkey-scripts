@@ -5,27 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+Versions are per script.
+
 ## [Unreleased]
 
 ### Added
 
 - Nothing yet.
 
-## [1.1.0] - 2026-12-08
+## [ytm-optimize 1.0.0] - 2026-12-08
+
+### Added
+
+- Initial release: `userscripts/ytm-optimize.user.js`, a Tampermonkey script that adds a press state to YouTube Music cards.
+- One `GM_addStyle` call sets card opacity to 0.82 on `:active` and `:focus-visible`. Cards fade over 120 ms. Reduced-motion users get no transition.
+
+## [nyaa-multi-copy 1.1.0] - 2026-12-08
 
 ### Changed
 
-- Minimal UI redesign: removed the injected style block and the navbar
-  toolbar. The copy control moved into the Name column header with
+- Minimal UI redesign: removed the injected style block and the top bar
+  that held the copy control. The copy control moved into the Name column header with
   Bootstrap 3 classes. Copy behavior is unchanged.
 - Renamed the script to Nyaa Multi-Copy. It now declares `@updateURL` and
   `@downloadURL` for automatic updates.
 
-## [0.1.0] - 2026-10-19
+## [nyaa-multi-copy 0.1.0] - 2026-10-19
 
 ### Added
 
 - Initial release: `userscripts/nyaa-magnet-multicopy.user.js`, a Tampermonkey
   script that ticks torrents on nyaa.si list pages and copies every selected
-  magnet link as one newline-separated block.
+  magnet link as one newline-separated block. The file was later renamed to
+  `userscripts/nyaa-multi-copy.user.js`.
 - A README covering what the repo holds, install, and usage.
