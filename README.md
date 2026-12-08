@@ -25,6 +25,8 @@ Its `@version` tag records the version you keep.
 | Script | What it does | Version | Install |
 | --- | --- | --- | --- |
 | Nyaa Multi-Copy | Adds a checkbox to each nyaa.si torrent row and copies the selected magnet links to the clipboard. | 1.1.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
+| TikTok Assist | Remembers video volume, blocks pause on tab switch, adds auto-advance, faster scroll, and a reversible master off. | 1.0.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/tiktok-assist.user.js) |
+| npm Download Stats | Adds last-month and all-time download counts to npm package pages. | 1.0.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
 
 ## Update behavior
 
@@ -37,6 +39,8 @@ An update requires a higher `@version`.
 Each script declares its grants in its own header.
 Nyaa Multi-Copy declares `GM_setClipboard`.
 It writes to the clipboard only when you press its button.
+TikTok Assist declares `GM_getValue`, `GM_setValue`, and `GM_addStyle` and sends no data to a server.
+npm Download Stats declares `GM_xmlhttpRequest`, `GM_getValue`, and `GM_setValue` with `@connect api.npmjs.org` and reads the public npm API without sending data to a server.
 The scripts send no data to a server.
 They record no telemetry.
 

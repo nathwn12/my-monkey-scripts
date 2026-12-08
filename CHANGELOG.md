@@ -17,6 +17,20 @@ Versions are per script.
 
 - Removed `userscripts/ytm-optimize.user.js`. ytm-optimize is abandoned after the A/B found no speed gain beyond the press effect.
 
+## [tiktok-assist 1.0.0] - 2026-12-08
+
+### Added
+
+- Remembers video volume across visits and blocks the pause that TikTok triggers on tab switch.
+- Adds an auto-advance button, faster scroll transitions, and a reversible master off control.
+
+## [npm-download-stats 1.0.0] - 2026-12-08
+
+### Added
+
+- Adds native-looking last-month and all-time download rows to npm package pages.
+- Computes all-time downloads by summing official npm API chunks from 2015-01-10.
+
 ## [ytm-optimize 1.0.0] - 2026-12-08
 
 ### Added
