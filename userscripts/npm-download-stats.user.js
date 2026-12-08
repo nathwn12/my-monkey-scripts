@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        NPM Stats
 // @namespace   npm-download-stats
-// @version     1.0.1
+// @version     1.0.2
 // @description Adds last-month and all-time download counts to npm package pages.
 // @match       https://www.npmjs.com/package/*
 // @grant       GM_xmlhttpRequest
@@ -52,7 +52,7 @@
         return 'npm-download-stats.' + kind + '.' + name;
     }
 
-    function readCache(kind, name, ttl) {
+    function readCacheStale(kind, name, ttl) {
         var key = cacheKey(kind, name);
         var raw = GM_getValue(key, null);
         if (!raw) { return null; }
@@ -63,8 +63,7 @@
             return null;
         }
         if (!entry || typeof entry.date !== 'number' || typeof entry.count !== 'number') { return null; }
-        if (Date.now() - entry.date > ttl) { return null; }
-        return entry.count;
+        return { count: entry.count, stale: Date.now() - entry.date > ttl };
     }
 
     function writeCache(kind, name, count) {
@@ -73,25 +72,42 @@
 
     function fetchJson(url, done) {
         var settled = false;
-        function finish(value) {
+        function finish(value, retryable) {
             if (settled) { return; }
             settled = true;
-            try { done(value); } catch (e) {}
+            try { done(value, retryable); } catch (e) {}
         }
         GM_xmlhttpRequest({
             method: 'GET',
             url: url,
-            timeout: 30000,
+            timeout: 45000,
             onload: function (response) {
-                if (response.status !== 200) { finish(null); return; }
+                if (response.status !== 200) { finish(null, true); return; }
                 var parsed;
                 try { parsed = JSON.parse(response.responseText); }
-                catch (e) { finish(null); return; }
-                finish(parsed);
+                catch (e) { finish(null, false); return; }
+                finish(parsed, false);
             },
-            onerror: function () { finish(null); },
-            ontimeout: function () { finish(null); }
+            onerror: function () { finish(null, true); },
+            ontimeout: function () { finish(null, true); }
         });
+    }
+
+    function fetchChunk(url, done) {
+        var backoff = [1000, 2000];
+        var attempt = 0;
+        function request() {
+            fetchJson(url, function (data, retryable) {
+                if (data === null) {
+                    if (!retryable || attempt >= backoff.length) { done(null); return; }
+                    setTimeout(request, backoff[attempt]);
+                    attempt += 1;
+                    return;
+                }
+                done(data);
+            });
+        }
+        request();
     }
 
     function fetchLastMonth(name, done) {
@@ -110,7 +126,7 @@
             var to = new Date(from.getTime() + (WINDOW_DAYS - 1) * DAY);
             if (to.getTime() > end.getTime()) { to = end; }
             var url = API + 'range/' + ymd(from) + ':' + ymd(to) + '/' + apiName(name);
-            fetchJson(url, function (data) {
+            fetchChunk(url, function (data) {
                 if (!data || !Array.isArray(data.downloads)) { complete(null); return; }
                 for (var i = 0; i < data.downloads.length; i++) {
                     var item = data.downloads[i];
@@ -196,21 +212,21 @@
         weekly.parentNode.insertBefore(lastMonth.root, weekly.nextSibling);
         weekly.parentNode.insertBefore(lifetime.root, lastMonth.root.nextSibling);
 
-        var cachedMonth = readCache('lastMonth', name, LM_TTL);
-        if (cachedMonth !== null) { setNumber(lastMonth, cachedMonth); }
-        else {
+        var cachedMonth = readCacheStale('lastMonth', name, LM_TTL);
+        if (cachedMonth) { setNumber(lastMonth, cachedMonth.count); }
+        if (!cachedMonth || cachedMonth.stale) {
             fetchLastMonth(name, function (value) {
-                if (value === null) { hide(lastMonth); return; }
+                if (value === null) { if (!cachedMonth) { hide(lastMonth); } return; }
                 try { writeCache('lastMonth', name, value); } catch (e) {}
                 setNumber(lastMonth, value);
             });
         }
 
-        var cachedLifetime = readCache('lifetime', name, LT_TTL);
-        if (cachedLifetime !== null) { setNumber(lifetime, cachedLifetime); }
-        else {
+        var cachedLifetime = readCacheStale('lifetime', name, LT_TTL);
+        if (cachedLifetime) { setNumber(lifetime, cachedLifetime.count); }
+        if (!cachedLifetime || cachedLifetime.stale) {
             fetchLifetime(name, end, function (value) {
-                if (value === null) { hide(lifetime); return; }
+                if (value === null) { if (!cachedLifetime) { hide(lifetime); } return; }
                 try { writeCache('lifetime', name, value); } catch (e) {}
                 setNumber(lifetime, value);
             });

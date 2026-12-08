@@ -35,6 +35,12 @@ Versions are per script.
 - Remembers video volume across visits and blocks the pause that TikTok triggers on tab switch.
 - Adds an auto-advance button, faster scroll transitions, and a reversible master off control.
 
+## [npm-download-stats 1.0.2] - 2026-12-09
+
+### Changed
+
+- The lifetime count retries each API request up to three times with backoff and tolerates slow responses when several npm tabs are open. A failed request no longer removes the Lifetime row.
+
 ## [npm-download-stats 1.0.1] - 2026-12-09
 
 ### Changed

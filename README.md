@@ -26,7 +26,7 @@ Its `@version` tag records the version you keep.
 | --- | --- | --- | --- |
 | Nyaa Multi-Copy | Adds a checkbox to each nyaa.si torrent row and copies the selected magnet links to the clipboard. | 1.1.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
 | TikTok Optimizer | Volume memory, pause guard, and faster scrolling for TikTok. | 1.1.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/tiktok-assist.user.js) |
-| NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.0.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
+| NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.0.2 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
 
 ## Update behavior
 
