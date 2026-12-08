@@ -17,6 +17,12 @@ Versions are per script.
 
 - Removed `userscripts/ytm-optimize.user.js`. ytm-optimize is abandoned after the A/B found no speed gain beyond the press effect.
 
+## [tiktok-assist 1.2.2] - 2026-12-09
+
+### Removed
+
+- Removed the comments pin because it did not work on the live site. The script returns to volume memory, the pause guard, and faster scrolling with zero UI.
+
 ## [tiktok-assist 1.2.1] - 2026-12-09
 
 ### Fixed
