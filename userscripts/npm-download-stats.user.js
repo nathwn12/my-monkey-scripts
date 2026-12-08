@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name        npm Download Stats
+// @name        NPM Stats
 // @namespace   npm-download-stats
-// @version     1.0.0
+// @version     1.0.1
 // @description Adds last-month and all-time download counts to npm package pages.
 // @match       https://www.npmjs.com/package/*
 // @grant       GM_xmlhttpRequest
@@ -180,11 +180,14 @@
     }
 
     function run() {
-        if (document.getElementById('npm-extra-last-month') || document.getElementById('npm-extra-lifetime')) { return; }
+        if (document.getElementById('npm-extra-last-month') || document.getElementById('npm-extra-lifetime')) { return false; }
         var weekly = document.querySelector('aside[aria-label="Package sidebar"] [role="button"][aria-label="Showing weekly downloads"]');
-        if (!weekly || !weekly.parentNode) { return; }
+        if (!weekly || !weekly.parentNode) {
+            weekly = document.querySelector('aside [role="button"][aria-label*="weekly" i]');
+        }
+        if (!weekly || !weekly.parentNode) { return false; }
         var name = packageName();
-        if (!name) { return; }
+        if (!name) { return false; }
 
         var end = yesterdayUTC();
         var lastMonth = makePanel(weekly, 'npm-extra-last-month', 'Last Month Downloads', null);
@@ -212,7 +215,57 @@
                 setNumber(lifetime, value);
             });
         }
+        return true;
     }
 
-    try { run(); } catch (e) {}
+    var lastPath = null;
+    var observer = null;
+    var capTimer = null;
+    var phase = 'wait';
+
+    function removeRows() {
+        var ids = ['npm-extra-last-month', 'npm-extra-lifetime'];
+        for (var i = 0; i < ids.length; i++) {
+            var row = document.getElementById(ids[i]);
+            if (row && row.parentNode) { row.parentNode.removeChild(row); }
+        }
+    }
+
+    function stopObserver() {
+        if (observer) { observer.disconnect(); observer = null; }
+    }
+
+    function clearCap() {
+        if (capTimer !== null) { clearTimeout(capTimer); capTimer = null; }
+    }
+
+    function switchToNavigation() {
+        clearCap();
+        stopObserver();
+        phase = 'nav';
+        observer = new MutationObserver(onMutation);
+        observer.observe(document.documentElement, { childList: true, subtree: true, attributes: false });
+    }
+
+    function onMutation() {
+        var path = location.pathname || '';
+        if (lastPath !== null && path !== lastPath) {
+            removeRows();
+            lastPath = path;
+        }
+        var inserted = false;
+        try { inserted = run(); } catch (e) {}
+        if (inserted) {
+            if (lastPath === null) { lastPath = path; }
+            if (phase === 'wait') { switchToNavigation(); }
+        }
+    }
+
+    observer = new MutationObserver(onMutation);
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: false });
+    capTimer = setTimeout(function () {
+        stopObserver();
+        clearCap();
+    }, 30000);
+    onMutation();
 })();

@@ -17,12 +17,29 @@ Versions are per script.
 
 - Removed `userscripts/ytm-optimize.user.js`. ytm-optimize is abandoned after the A/B found no speed gain beyond the press effect.
 
+## [tiktok-assist 1.1.0] - 2026-12-09
+
+### Removed
+
+- Removed the auto-advance button, the power toggle, and every element the script rendered.
+
+### Changed
+
+- The script now applies volume memory, the tab-switch pause guard, and faster scrolling automatically with zero UI. Volume changes never mute the video. Scrolling uses 80 ms transitions, zero delay, and keeps snap.
+- Renamed the script to "TikTok Optimizer". The filename and update URL are unchanged.
+
 ## [tiktok-assist 1.0.0] - 2026-12-08
 
 ### Added
 
 - Remembers video volume across visits and blocks the pause that TikTok triggers on tab switch.
 - Adds an auto-advance button, faster scroll transitions, and a reversible master off control.
+
+## [npm-download-stats 1.0.1] - 2026-12-09
+
+### Changed
+
+- Renamed the script to "NPM Stats". The filename and update URL are unchanged.
 
 ## [npm-download-stats 1.0.0] - 2026-12-08
 
