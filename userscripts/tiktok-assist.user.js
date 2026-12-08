@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        TikTok Optimizer
 // @namespace   tiktok-assist
-// @version     1.2.0
+// @version     1.2.1
 // @description Volume memory, pause guard, faster scrolling, and comments pinning for TikTok.
 // @match       https://www.tiktok.com/*
 // @grant       GM_getValue
@@ -138,7 +138,24 @@
         return null;
     }
 
-    function findCommentsTab() {
+    function findCommentsByText(panel) {
+        if (!panel) return null;
+        var candidates = panel.querySelectorAll('*');
+        var label = null;
+        for (var i = 0; i < candidates.length; i++) {
+            var element = candidates[i];
+            if (!isVisible(element)) continue;
+            if (element.textContent.trim().toLowerCase() !== 'comments') continue;
+            if (!label || label.contains(element)) label = element;
+        }
+        if (!label) return null;
+        var target = label.closest('button') || label.closest('[role="tab"], [role="button"], div[class*="tux-tabbar__item"]') || label;
+        if (!isVisible(target)) return label;
+        if (target.textContent.trim().toLowerCase() !== 'comments') return label;
+        return target;
+    }
+
+    function findCommentsTab(panel) {
         var tabs = document.querySelectorAll('div[data-testid="tux-web-tab-bar"] button[data-testid="tux-web-tab-bar"]');
         for (var i = 0; i < tabs.length; i++) {
             var labels = tabs[i].querySelectorAll('span[data-testid="tux-web-text"]');
@@ -146,7 +163,7 @@
                 if (labels[j].textContent.trim().toLowerCase() === 'comments') return tabs[i];
             }
         }
-        return null;
+        return findCommentsByText(panel);
     }
 
     function hasVisible(selector) {
@@ -158,10 +175,11 @@
     }
 
     function pinComments() {
-        if (!findVisiblePanel()) return;
+        var panel = findVisiblePanel();
+        if (!panel) return;
         if (hasVisible('[data-e2e="comment-list"], [data-e2e="browse-comments"], [class*="DivCommentListContainer"], [data-e2e="comment-input"]')) return;
         if (!hasVisible('div[class*="DivRelatedTabContainer"]')) return;
-        var tab = findCommentsTab();
+        var tab = findCommentsTab(panel);
         if (!tab) return;
         var tabBar = tab.closest('div[data-testid="tux-web-tab-bar"]') || tab;
         if (pinnedTabBars.has(tabBar)) return;

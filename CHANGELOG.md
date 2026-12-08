@@ -17,6 +17,12 @@ Versions are per script.
 
 - Removed `userscripts/ytm-optimize.user.js`. ytm-optimize is abandoned after the A/B found no speed gain beyond the press effect.
 
+## [tiktok-assist 1.2.1] - 2026-12-09
+
+### Fixed
+
+- The comments pin now finds the Comments tab by its label text inside the open panel. The previous button query matched no buttons on the live page, so the panel stayed on You may like.
+
 ## [tiktok-assist 1.2.0] - 2026-12-09
 
 ### Added
