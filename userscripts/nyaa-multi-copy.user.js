@@ -1,16 +1,18 @@
 // ==UserScript==
-// @name        Nyaa Magnet Multi-Copy
-// @namespace   nyaa-magnet-multicopy
-// @version     1.0.0
+// @name        Nyaa Multi-Copy
+// @namespace   nyaa-multi-copy
+// @version     1.1.0
 // @description Select torrents and copy their magnet links (newline-joined) to the clipboard in one click on nyaa.si list pages.
 // @match       https://nyaa.si/*
+// @updateURL    https://raw.githubusercontent.com/nathwn12/my-monkey-scripts/main/userscripts/nyaa-multi-copy.user.js
+// @downloadURL  https://raw.githubusercontent.com/nathwn12/my-monkey-scripts/main/userscripts/nyaa-multi-copy.user.js
 // @grant       GM_setClipboard
 // @run-at      document-end
 // ==/UserScript==
 (function () {
     'use strict';
 
-    if (document.getElementById('nyaa-mc-bar')) { return; }
+    if (document.getElementById('nyaa-mc-copy')) { return; }
     var tables = [];
     var found = document.querySelectorAll('table.torrent-list');
     for (var t = 0; t < found.length; t++) {
@@ -18,16 +20,12 @@
     }
     if (tables.length === 0) { return; }
 
-    var container = document.querySelector('div.container');
-    if (!container) { return; }
-
-    var style = document.createElement('style');
-    style.textContent = '.nyaa-mc-cell{text-align:center;width:28px}#nyaa-mc-bar{margin-bottom:8px}';
-    document.head.appendChild(style);
-
     var records = [];          // { tr, cb } for every selectable row, in DOM order
     var masters = [];          // select-all checkboxes, one per table
-    var copyBtn = null;
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.id = 'nyaa-mc-copy';
+    copyBtn.className = 'btn btn-link btn-xs';
     var restoreTimer = null;
 
     function stopEvent(e) { e.stopPropagation(); }
@@ -68,11 +66,11 @@
         var headRow = table.querySelector('thead tr');
         if (headRow) {
             var th = document.createElement('th');
-            th.className = 'nyaa-mc-cell';
+            th.className = 'text-center';
             th.addEventListener('click', stopEvent);
             var master = document.createElement('input');
             master.type = 'checkbox';
-            master.className = 'nyaa-mc-all';
+            master.className = 'nyaa-mc-all center-block';
             master.title = 'Select all';
             if (!document.getElementById('nyaa-mc-selectall')) {
                 master.id = 'nyaa-mc-selectall';
@@ -85,16 +83,20 @@
                 setTimeout(update, 0);
             });
             th.appendChild(master);
-            headRow.insertBefore(th, headRow.firstChild);
+            headRow.appendChild(th);
             masters.push(master);
+            if (!copyBtn.parentNode) {
+                var nameHead = headRow.querySelector('th.hdr-name');
+                (nameHead || th).appendChild(copyBtn);
+            }
         }
         var rows = table.querySelectorAll('tbody tr');
         Array.prototype.forEach.call(rows, function (tr) {
             var td = document.createElement('td');
-            td.className = 'nyaa-mc-cell';
+            td.className = 'text-center';
             var cb = document.createElement('input');
             cb.type = 'checkbox';
-            cb.className = 'nyaa-mc-cb';
+            cb.className = 'nyaa-mc-cb center-block';
             cb.title = 'Select';
             cb.addEventListener('click', stopEvent);
             cb.addEventListener('change', function (e) {
@@ -102,20 +104,10 @@
                 update();
             });
             td.appendChild(cb);
-            tr.insertBefore(td, tr.firstChild);
+            tr.appendChild(td);
             records.push({ tr: tr, cb: cb });
         });
     }
-
-    var bar = document.createElement('div');
-    bar.id = 'nyaa-mc-bar';
-    bar.className = 'text-right';
-    copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.id = 'nyaa-mc-copy';
-    copyBtn.className = 'btn btn-primary btn-sm';
-    bar.appendChild(copyBtn);
-    container.insertBefore(bar, container.firstChild);
 
     function copyText(text, onOk, onFail) {
         function viaTextarea() {

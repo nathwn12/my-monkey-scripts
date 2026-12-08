@@ -1,46 +1,68 @@
-<h1 align="center">my-monkey-scripts</h1>
-<p align="center"><strong>Collects my daily-driver userscripts for Tampermonkey users — vanilla JavaScript.</strong></p>
-<p align="center">
-  <img src="https://img.shields.io/badge/platform-chrome--brave-2b3137?logo=googlechrome&logoColor=white" alt="Platform" />
-</p>
+# my-monkey-scripts
+
+A collection of independent Tampermonkey userscripts.
+Each script lives in one file and does one job.
+Every script uses vanilla JavaScript.
+The collection has no build step and no dependencies.
 
 ## Install
 
-Install [Tampermonkey](https://www.tampermonkey.net/) in Chrome or Brave, then open the script's raw URL in the browser and accept Tampermonkey's install prompt:
+1. Install [Tampermonkey](https://www.tampermonkey.net/).
+2. Open the raw URL of the script you want from the table below.
+3. Accept the install prompt that Tampermonkey shows.
 
-```text
-https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-magnet-multicopy.user.js
+### Offline or pinned install
+
+Install from a saved file instead.
+Download the script file from the table below.
+Enable **Allow access to file URLs** on the Tampermonkey details page.
+Then drag the saved file into a browser window.
+The saved file is your pin.
+Its `@version` tag records the version you keep.
+
+## Scripts
+
+| Script | What it does | Version | Install |
+| --- | --- | --- | --- |
+| Nyaa Multi-Copy | Adds a checkbox to each nyaa.si torrent row and copies the selected magnet links to the clipboard. | 1.1.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
+
+## Update behavior
+
+The script declares `@updateURL` and `@downloadURL` to its raw file.
+Tampermonkey checks those URLs on its own schedule.
+An update requires a higher `@version`.
+
+## Permissions and privacy
+
+Each script declares its grants in its own header.
+Nyaa Multi-Copy declares `GM_setClipboard`.
+It writes to the clipboard only when you press its button.
+The scripts send no data to a server.
+They record no telemetry.
+
+## Repository layout
+
+- `userscripts/` holds one file per script.
+- Each file is a self-contained userscript.
+- The repository has no package manager.
+
+## Development
+
+Run the docs gate from the repository root.
+
+```sh
+node docs-check.mjs
 ```
 
-This repository is private, so the raw URL opens only for people who have access to it.
-
-No further setup: open any nyaa.si list page and the torrent table gains a checkbox column and a Copy magnets button.
-
-### Offline or pinned
-
-Install from a saved file instead: download `userscripts/nyaa-magnet-multicopy.user.js`, enable **Allow access to file URLs** on Tampermonkey's extension details page, then drag the file into a browser window. The saved file is your pin — its `@version` line records which version you keep.
-
-## Use it
-
-Open a nyaa.si list page and check the box beside each torrent you want — or the one in the table header to take every row. Press Copy magnets (N); the selected rows' magnet links are copied to the clipboard, one per line, in the order the rows appear. The button stays disabled while nothing is selected.
-
-## What you get
-
-- `userscripts/nyaa-magnet-multicopy.user.js` — checkboxes on every nyaa.si torrent row, a header select-all, and a Copy magnets button that copies the selected magnet links newline-joined.
-
-## Requirements
-
-- Chrome or Brave, with Tampermonkey installed.
-- No build step and no dependencies: the script is a single file.
+The command runs in report mode by default.
+Findings print to the output and do not fail the command.
+Strict mode is earned by a clean report, per repository policy.
+A claim without a command is unverified.
+Report the command and its exit beside every result.
+See [AGENTS.md](AGENTS.md) for the full policy.
 
 ## Links
 
 - Repository: <https://github.com/nathwn12/my-monkey-scripts>
-- Script: [userscripts/nyaa-magnet-multicopy.user.js](userscripts/nyaa-magnet-multicopy.user.js)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - License: [LICENSE](LICENSE) (MIT)
-- Tampermonkey: <https://www.tampermonkey.net/>
-
-<p align="center">
-  <sub>Built by [nathwn12](https://github.com/nathwn12) · [All projects](https://github.com/nathwn12?tab=repositories)</sub>
-</p>
