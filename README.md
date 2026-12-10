@@ -19,30 +19,37 @@ Enable **Allow access to file URLs** on the Tampermonkey details page.
 Then drag the saved file into a browser window.
 The saved file is your pin.
 Its `@version` tag records the version you keep.
+Disable automatic updates for that script on its Tampermonkey details page.
+Or remove `@updateURL` and `@downloadURL` from the local copy.
+Otherwise the manager can update the script away from the kept version.
 
 ## Scripts
 
 | Script | What it does | Version | Install |
 | --- | --- | --- | --- |
-| Nyaa Multi-Copy | Adds a checkbox to each nyaa.si torrent row and copies the selected magnet links to the clipboard. | 1.1.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
-| TikTok Optimizer | Volume memory, pause guard, and faster scrolling for TikTok. | 1.2.2 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/tiktok-assist.user.js) |
-| NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.0.2 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
+| Nyaa Multi-Copy | Acts only on pages containing torrent-list tables / magnet-bearing rows. Adds a checkbox to those rows and copies the selected magnet links to the clipboard. | 1.2.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
+| TikTok Optimizer | Volume memory, pause guard, and faster scrolling for TikTok on www.tiktok.com pages. | 1.2.4 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/tiktok-assist.user.js) |
+| NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.1.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
 
 ## Update behavior
 
 The script declares `@updateURL` and `@downloadURL` to its raw file.
+Auto-update follows new `@version` bumps on this repository's `main` branch raw files.
 Tampermonkey checks those URLs on its own schedule.
 An update requires a higher `@version`.
+Disabling automatic updates in Tampermonkey pins the installed copy.
 
 ## Permissions and privacy
 
 Each script declares its grants in its own header.
 Nyaa Multi-Copy declares `GM_setClipboard`.
 It writes to the clipboard only when you press its button.
-TikTok Optimizer declares `GM_getValue`, `GM_setValue`, and `GM_addStyle` and sends no data to a server.
-NPM Stats declares `GM_xmlhttpRequest`, `GM_getValue`, and `GM_setValue` with `@connect api.npmjs.org` and reads the public npm API without sending data to a server.
-The scripts send no data to a server.
-They record no telemetry.
+TikTok Optimizer declares `GM_getValue`, `GM_setValue`, and `GM_addStyle`.
+NPM Stats declares `GM_xmlhttpRequest`, `GM_getValue`, and `GM_setValue` with `@connect api.npmjs.org`.
+NPM Stats sends only the requested package name and public `from`/`to` date ranges to `api.npmjs.org` for a public download-count lookup.
+It caches results locally via GM storage.
+The scripts record no telemetry and send no user data elsewhere.
+Tampermonkey update checks contact GitHub raw file URLs on the manager schedule.
 
 ## Repository layout
 

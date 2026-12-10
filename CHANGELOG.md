@@ -6,16 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Versions are per script.
+Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-multi-copy) were unpublished intermediate bumps folded into 1.2.4, 1.1.1, and 1.2.1 respectively.
 
-## [Unreleased]
+## [tiktok-assist 1.2.4] - 2026-12-11
 
-### Added
+### Changed
 
-- Nothing yet.
-
-### Removed
-
-- Removed `userscripts/ytm-optimize.user.js`. ytm-optimize is abandoned after the A/B found no speed gain beyond the press effect.
+- Video handling now tracks the intended video, validates the stored volume, and debounces volume persistence. Style injection falls back to a script-owned style element when `GM_addStyle` fails.
+- The swarm-fix round persists volume for the paused current video, fails closed when scope is unavailable, and flushes on `pagehide`.
 
 ## [tiktok-assist 1.2.2] - 2026-12-09
 
@@ -53,6 +51,13 @@ Versions are per script.
 - Remembers video volume across visits and blocks the pause that TikTok triggers on tab switch.
 - Adds an auto-advance button, faster scroll transitions, and a reversible master off control.
 
+## [npm-download-stats 1.1.1] - 2026-12-11
+
+### Changed
+
+- Cache reads and writes now validate counts, timestamps, and cache keys. Requests are deduplicated and retried, stale cache entries can be shown while fresh data loads, and navigation cancels superseded work. A non-retryable lifetime failure with no cache hides the panel, superseding the 1.0.2 row-retention behavior.
+- The swarm-fix round re-arms the observer, strips cloned nodes, and reuses cache keys.
+
 ## [npm-download-stats 1.0.2] - 2026-12-09
 
 ### Changed
@@ -72,12 +77,25 @@ Versions are per script.
 - Adds native-looking last-month and all-time download rows to npm package pages.
 - Computes all-time downloads by summing official npm API chunks from 2015-01-10.
 
+## [ytm-optimize] - 2026-12-08
+
+### Removed
+
+- Removed `userscripts/ytm-optimize.user.js`. ytm-optimize is abandoned after the A/B found no speed gain beyond the press effect.
+
 ## [ytm-optimize 1.0.0] - 2026-12-08
 
 ### Added
 
 - Initial release: `userscripts/ytm-optimize.user.js`, a Tampermonkey script that adds a press state to YouTube Music cards.
 - One `GM_addStyle` call sets card opacity to 0.82 on `:active` and `:focus-visible`. Cards fade over 120 ms. Reduced-motion users get no transition.
+
+## [nyaa-multi-copy 1.2.1] - 2026-12-11
+
+### Changed
+
+- Selection handling now keeps per-table state, prunes disconnected rows, and shows the selected count on the copy button with a live status announcement.
+- The swarm-fix round re-reads the selection at copy time and validates magnet links.
 
 ## [nyaa-multi-copy 1.1.0] - 2026-12-08
 
