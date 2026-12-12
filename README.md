@@ -23,6 +23,17 @@ Disable automatic updates for that script on its Tampermonkey details page.
 Or remove `@updateURL` and `@downloadURL` from the local copy.
 Otherwise the manager can update the script away from the kept version.
 
+## Usage
+
+Install a script with the steps in [Install](#install) above.
+Open the raw URL from the table below.
+Accept the install prompt that Tampermonkey shows.
+Then open the site the script you installed targets.
+Nyaa Multi-Copy adds a checkbox to magnet-bearing rows.
+Press its button to copy the selected magnet links to the clipboard.
+TikTok Optimizer provides volume memory, a pause guard, and faster scrolling on www.tiktok.com pages.
+NPM Stats adds last-month and all-time download counts to npm package pages.
+
 ## Scripts
 
 | Script | What it does | Version | Install |
@@ -77,3 +88,9 @@ See [AGENTS.md](AGENTS.md) for the full policy.
 - Repository: <https://github.com/nathwn12/my-monkey-scripts>
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - License: [LICENSE](LICENSE) (MIT)
+
+## License
+
+This repository is released under the MIT License.
+See [LICENSE](LICENSE) for the full text.
+
