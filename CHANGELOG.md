@@ -15,6 +15,12 @@ Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-mult
 - Video handling now tracks the intended video, validates the stored volume, and debounces volume persistence. Style injection falls back to a script-owned style element when `GM_addStyle` fails.
 - The swarm-fix round persists volume for the paused current video, fails closed when scope is unavailable, and flushes on `pagehide`.
 
+## [kick-optimizer 1.2.0] - 2026-12-14
+
+### Added
+
+- Auto-highest quality when no concrete quality is saved, auto-highest volume until you change it manually, one-second position saving plus saving on every completed seek, and near-instant animations and transitions across Kick.
+
 ## [kick-optimizer 1.1.0] - 2026-12-14
 
 ### Added
