@@ -32,6 +32,7 @@ Then open the site the script you installed targets.
 Nyaa Multi-Copy adds a checkbox to magnet-bearing rows.
 Press its button to copy the selected magnet links to the clipboard.
 TikTok Optimizer provides volume memory, a pause guard, and faster scrolling on www.tiktok.com pages.
+Kick Optimizer provides position, quality, volume, mute, and playback speed memory on kick.com video pages.
 NPM Stats adds last-month and all-time download counts to npm package pages.
 
 ## Scripts
@@ -40,6 +41,7 @@ NPM Stats adds last-month and all-time download counts to npm package pages.
 | --- | --- | --- | --- |
 | Nyaa Multi-Copy | Acts only on pages containing torrent-list tables / magnet-bearing rows. Adds a checkbox to those rows and copies the selected magnet links to the clipboard. | 1.2.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
 | TikTok Optimizer | Volume memory, pause guard, and faster scrolling for TikTok on www.tiktok.com pages. | 1.2.4 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/tiktok-assist.user.js) |
+| Kick Optimizer | Position, quality, volume, mute, and speed memory for Kick videos on kick.com video pages. | 1.1.0 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/kick-optimizer.user.js) |
 | NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.1.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
 
 ## Update behavior
@@ -56,6 +58,7 @@ Each script declares its grants in its own header.
 Nyaa Multi-Copy declares `GM_setClipboard`.
 It writes to the clipboard only when you press its button.
 TikTok Optimizer declares `GM_getValue`, `GM_setValue`, and `GM_addStyle`.
+Kick Optimizer declares `GM_getValue`, `GM_setValue`, and `GM_registerMenuCommand`.
 NPM Stats declares `GM_xmlhttpRequest`, `GM_getValue`, and `GM_setValue` with `@connect api.npmjs.org`.
 NPM Stats sends only the requested package name and public `from`/`to` date ranges to `api.npmjs.org` for a public download-count lookup.
 It caches results locally via GM storage.

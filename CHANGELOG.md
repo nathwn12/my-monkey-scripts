@@ -15,6 +15,18 @@ Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-mult
 - Video handling now tracks the intended video, validates the stored volume, and debounces volume persistence. Style injection falls back to a script-owned style element when `GM_addStyle` fails.
 - The swarm-fix round persists volume for the paused current video, fails closed when scope is unavailable, and flushes on `pagehide`.
 
+## [kick-optimizer 1.1.0] - 2026-12-14
+
+### Added
+
+- Second pass: learns quality changes from Kick's own `stream_quality` key, falls back to the next lower menu quality, retries position restore for up to 10 seconds without fighting manual seeks, and reacts to in-page navigation instantly instead of only on the 500 ms poll.
+
+## [kick-optimizer 1.0.0] - 2026-12-14
+
+### Added
+
+- Kick Optimizer remembers per-video playback position by video id, plus quality, volume, mute, and playback speed across Kick video pages.
+
 ## [tiktok-assist 1.2.2] - 2026-12-09
 
 ### Removed
