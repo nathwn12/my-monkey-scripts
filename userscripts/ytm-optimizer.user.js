@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name        YouTube Music Optimizer
 // @namespace   ytm-optimizer
-// @version     1.0.0
-// @description Faster YouTube Music: API cache and preload for playlists, instant animations, player memory, and lighter images.
+// @version     1.0.1
+// @description Faster YouTube Music: API cache and preload for playlists, player memory, and lighter images.
 // @match       *://music.youtube.com/*
 // @grant       GM_getValue
 // @grant       GM_setValue
@@ -14,7 +14,7 @@
 // ==/UserScript==
 
 /*
- * ytm-optimizer 1.0.0 - definition map (spec)
+ * ytm-optimizer 1.0.1 - definition map (spec)
  *
  * Goal: open and scroll YouTube Music faster on music.youtube.com.
  *
@@ -28,9 +28,11 @@
  *  2. Preload. Hover/focus intent on a playlist, album, channel, or
  *     watch link prefetches its browse/next response into the cache.
  *     Near the bottom of a list, one continuation page is prefetched.
- *  3. Instant animations. document-start CSS squashes transitions and
- *     animations under ytmusic-app, skips offscreen shelf layout and
- *     paint with content-visibility, and cuts player-bar blur/shadow.
+ *  3. Lighter rendering. document-start CSS skips offscreen shelf
+ *     layout and paint with content-visibility, and cuts player-bar
+ *     blur/shadow. (1.0.0 also squashed every transition and
+ *     animation under ytmusic-app; measured on Playwright 2026-12-15
+ *     at roughly 6x clean long-task time, so 1.0.1 removes it.)
  *  4. Player memory. Volume, mute, and playback rate are learned from
  *     the player API and re-applied after track changes.
  *  5. Image hints. decoding=async everywhere; lazy loading and low
@@ -61,7 +63,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.0.1';
     var STORE_PREFIX = 'ytm-optimizer.';
     var PAGE_HANDLE = '__ytmOptimizer';
     var OWN_ORIGIN = 'https://music.youtube.com';
@@ -105,22 +107,7 @@
 
     // ---------- styles (document-start, toggleable) ----------
 
-    var SQUASH_STYLE_ID = 'ytm-optimizer-squash-style';
     var BASE_STYLE_ID = 'ytm-optimizer-base-style';
-
-    var SQUASH_CSS = [
-        'ytmusic-app,',
-        'ytmusic-app *,',
-        'ytmusic-app *::before,',
-        'ytmusic-app *::after {',
-        '  transition-duration: 0.01ms !important;',
-        '  transition-delay: 0ms !important;',
-        '  animation-duration: 0.01ms !important;',
-        '  animation-delay: 0ms !important;',
-        '  animation-iteration-count: 1 !important;',
-        '}',
-        'html { scroll-behavior: auto !important; }'
-    ].join('\n');
 
     var BASE_CSS = [
         'ytmusic-carousel-shelf-renderer,',
@@ -153,15 +140,13 @@
     var styleRetryTimer = null;
     var styleRetryCount = 0;
     function applyStyles() {
-        var squashEl = upsertStyle(SQUASH_STYLE_ID, SQUASH_CSS);
         var baseEl = upsertStyle(BASE_STYLE_ID, BASE_CSS);
-        if (squashEl && baseEl) return;
+        if (baseEl) return;
         if (styleRetryTimer !== null || styleRetryCount >= 100) return;
         styleRetryTimer = setInterval(function () {
             styleRetryCount++;
-            var s = upsertStyle(SQUASH_STYLE_ID, SQUASH_CSS);
             var b = upsertStyle(BASE_STYLE_ID, BASE_CSS);
-            if ((s && b) || styleRetryCount >= 100) {
+            if (b || styleRetryCount >= 100) {
                 clearInterval(styleRetryTimer);
                 styleRetryTimer = null;
             }
@@ -654,6 +639,7 @@
                 };
             },
             clearCache: clearCache,
+            hasPendingContinuation: function () { return !!pendingContinuation; },
             prefetchHref: prefetchHref,
             prefetchContinuation: prefetchContinuation,
             flushOnScrollCheck: function () { return prefetchContinuation(); }
@@ -738,6 +724,7 @@
 
     function checkContinuationScroll() {
         if (!pageApi) return;
+        if (typeof pageApi.hasPendingContinuation === 'function' && !pageApi.hasPendingContinuation()) return;
         var t = nowMs();
         if (t - scrollThrottleAt < 300) return;
         scrollThrottleAt = t;
@@ -775,11 +762,8 @@
             if (!img || img.tagName !== 'IMG') return;
             if (img.getAttribute('data-ytm-hinted') === '1') return;
             if (!img.hasAttribute('decoding')) img.setAttribute('decoding', 'async');
-            var rect = null;
-            try { rect = img.getBoundingClientRect(); } catch (err) {}
-            var belowFold = rect && rect.top > (window.innerHeight || 720) * 1.5;
             var notStarted = !(img.complete && img.naturalWidth > 0);
-            if (belowFold && notStarted) {
+            if (notStarted) {
                 if (!img.hasAttribute('loading')) img.setAttribute('loading', 'lazy');
                 if (!img.hasAttribute('fetchpriority')) img.setAttribute('fetchpriority', 'low');
             }

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Versions are per script.
 
+## [ytm-optimizer 1.0.1] - 2026-12-15
+
+### Fixed
+
+- Removed the app-wide animation squash layer (universal-selector transition and animation rules under `ytmusic-app`). Measured on Playwright against live music.youtube.com, it cost roughly 6x clean long-task time during hover and scroll interaction; without it the script runs at clean-page levels. Player-bar blur removal and content-visibility shelf rendering stay.
+- Scroll handling now skips all geometry reads unless a continuation token is actually pending, and image hints no longer read `getBoundingClientRect` (forced layout) per image.
+
 ## [ytm-optimizer 1.0.0] - 2026-12-15
 
 ### Added
