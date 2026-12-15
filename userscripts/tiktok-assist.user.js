@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        TikTok Optimizer
 // @namespace   tiktok-assist
-// @version     1.2.4
+// @version     1.2.5
 // @description Volume memory, pause guard, and faster scrolling for TikTok.
 // @match       https://www.tiktok.com/*
 // @grant       GM_getValue
@@ -329,8 +329,32 @@
         observer.observe(target, { childList: true, subtree: true });
     }
 
+    var styleRetryScheduled = false;
+
+    function scheduleStyleRetry() {
+        if (styleRetryScheduled) return;
+        styleRetryScheduled = true;
+        var attempt = function () { addStyle(); };
+        try {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', attempt, { once: true });
+            }
+        } catch (err) {
+        }
+        var tries = 0;
+        var timer = setInterval(function () {
+            tries++;
+            attempt();
+            if (ourStyle || tries >= 100) clearInterval(timer);
+        }, 100);
+    }
+
     function addStyle() {
         if (ourStyle && ourStyle.isConnected !== false) return ourStyle;
+        if (!document.head) {
+            scheduleStyleRetry();
+            return null;
+        }
         var node = null;
         if (typeof GM_addStyle === 'function') {
             try {
@@ -349,7 +373,7 @@
             var own = document.createElement('style');
             own.id = STYLE_ID;
             own.textContent = CSS;
-            var parent = document.head || document.documentElement;
+            var parent = document.head;
             if (parent) parent.appendChild(own);
             ourStyle = own;
             return own;

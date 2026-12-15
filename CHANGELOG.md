@@ -6,7 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Versions are per script.
+
+## [ytm-optimizer 1.0.0] - 2026-12-15
+
+### Added
+
+- Initial release: `userscripts/ytm-optimizer.user.js`, a Tampermonkey script for music.youtube.com with an in-memory youtubei API cache (browse, next, search, suggestions) with in-flight dedupe, hover/focus preload for playlists and albums, one-ahead continuation preload, instant animations, player volume/mute/rate memory, and image hints.
+- Supersedes the abandoned `ytm-optimize` (removed 2026-12-08), whose animation-only approach showed no speed gain beyond the press effect.
 Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-multi-copy) were unpublished intermediate bumps folded into 1.2.4, 1.1.1, and 1.2.1 respectively.
+
+## [kick-optimizer 1.2.1] - 2026-12-15
+
+### Changed
+
+- Fast-animation style injection now retries until a document host exists instead of silently no-opping when it runs before `document.head` or `document.documentElement` is available.
+
+## [tiktok-assist 1.2.5] - 2026-12-15
+
+### Changed
+
+- Style injection now waits for `document.head` (deferred to DOMContentLoaded with a bounded retry) and never appends to `document.documentElement` pre-parse, which could blank the TikTok document at document-start.
 
 ## [tiktok-assist 1.2.4] - 2026-12-11
 

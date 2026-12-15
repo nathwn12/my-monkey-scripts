@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Kick Optimizer
 // @namespace   kick-optimizer
-// @version     1.2.0
+// @version     1.2.1
 // @description Position, highest quality and volume, mute, and speed memory for Kick videos, with instant animations.
 // @match       *://kick.com/videos/*
 // @match       *://kick.com/*/videos/*
@@ -1118,20 +1118,48 @@
         }
     }
 
+    var fastAnimInjected = false;
+    var fastAnimRetryTimer = null;
+    var fastAnimRetryCount = 0;
     function injectFastAnimations() {
+        if (fastAnimInjected) return;
+        if (!document.head && !document.documentElement) {
+            if (fastAnimRetryTimer === null && fastAnimRetryCount < 100) {
+                fastAnimRetryTimer = setInterval(function () {
+                    fastAnimRetryCount++;
+                    injectFastAnimations();
+                    if (fastAnimInjected || fastAnimRetryCount >= 100) {
+                        clearInterval(fastAnimRetryTimer);
+                        fastAnimRetryTimer = null;
+                    }
+                }, 100);
+                try {
+                    if (document.readyState === 'loading') {
+                        document.addEventListener('DOMContentLoaded', injectFastAnimations, { once: true });
+                    }
+                } catch (err) {
+                }
+            }
+            return;
+        }
         var css = '*,*::before,*::after{animation-duration:0.01ms !important;animation-delay:0ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important;transition-delay:0ms !important;scroll-behavior:auto !important}';
         try {
             if (typeof GM_addStyle === 'function') {
                 GM_addStyle(css);
+                fastAnimInjected = true;
                 return;
             }
         } catch (err) {
         }
         try {
             var styleEl = document.createElement('style');
+            styleEl.id = 'kick-optimizer-fast-animations';
             styleEl.textContent = css;
             var parent = document.head || document.documentElement;
-            if (parent) parent.appendChild(styleEl);
+            if (parent) {
+                parent.appendChild(styleEl);
+                fastAnimInjected = true;
+            }
         } catch (err) {
         }
     }
