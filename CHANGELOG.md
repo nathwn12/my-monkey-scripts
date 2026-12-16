@@ -22,6 +22,13 @@ Versions are per script.
 - Supersedes the abandoned `ytm-optimize` (removed 2026-12-08), whose animation-only approach showed no speed gain beyond the press effect.
 Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-multi-copy) were unpublished intermediate bumps folded into 1.2.4, 1.1.1, and 1.2.1 respectively.
 
+## [kick-optimizer 1.2.4] - 2026-12-16
+
+### Fixed
+
+- Quality, volume, and seeking now also drive Kick's own IVS player instance (located through the page's React tree) instead of only the `<video>` element and menu DOM: auto-quality-mode is disabled and the top rendition is locked in, volume/mute are set where Kick actually keeps them (its element-level sync was reverting element-only changes), and restore escalates to the player's `seekTo` when element seeks are ignored. The menu-click and storage-seed paths remain as fallbacks, and the storage seed now writes both session and local storage.
+- A 500 ms enforcer in the existing URL poll re-asserts volume/quality, adopts replacement player elements, restores positions even when metadata arrives after the initial retry window, and keeps saving positions for playing elements that emit no events we saw.
+
 ## [kick-optimizer 1.2.3] - 2026-12-16
 
 ### Fixed

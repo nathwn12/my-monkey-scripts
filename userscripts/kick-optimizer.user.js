@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Kick Optimizer
 // @namespace   kick-optimizer
-// @version     1.2.3
+// @version     1.2.4
 // @description Position memory for recorded Kick videos, plus highest quality and volume, mute, and speed memory for live and recorded videos, with instant animations.
 // @match       *://kick.com/*
 // @grant       GM_getValue
@@ -95,7 +95,7 @@
     function getInfo(video) {
         var info = infos.get(video);
         if (!info) {
-            info = { time: Date.now(), readyAt: null, menuOpenAt: null, userSet: false, userSetVolume: false, userSetRate: false, guardVolumeCount: 0, guardVolumeValue: null, guardRateCount: 0, guardRateValue: null, seekedUuid: null, landedUuid: null, restoreTarget: null, restoreAt: null, gen: 0, timers: [], restoreTimers: [], mediaTimers: [], qualityTimers: [], restoredUuid: null, qualityAppliedFor: null, qualityVerified: false, qualityClicks: 0 };
+            info = { time: Date.now(), readyAt: null, menuOpenAt: null, userSet: false, userSetVolume: false, userSetRate: false, guardVolumeCount: 0, guardVolumeValue: null, guardRateCount: 0, guardRateValue: null, seekedUuid: null, landedUuid: null, restoreTarget: null, restoreAt: null, gen: 0, timers: [], restoreTimers: [], mediaTimers: [], qualityTimers: [], restoredUuid: null, qualityAppliedFor: null, qualityVerified: false, qualityClicks: 0, restoreAttempts: 0 };
             infos.set(video, info);
         }
         if (!info.timers) info.timers = [];
@@ -247,7 +247,17 @@
         try {
             info.restoreTarget = target;
             info.restoreAt = Date.now();
-            video.currentTime = target;
+            info.restoreAttempts = (info.restoreAttempts || 0) + 1;
+            var inst = info.restoreAttempts > 1 ? findPlayerInstance(video) : null;
+            var seeked = false;
+            if (inst && typeof inst.seekTo === 'function') {
+                try {
+                    inst.seekTo(target);
+                    seeked = true;
+                } catch (err) {
+                }
+            }
+            if (!seeked) video.currentTime = target;
             return true;
         } catch (err) {
             return false;
@@ -311,8 +321,255 @@
         }
     }
 
+    var playerInstances = new WeakMap();
+    var playerMissAt = new WeakMap();
+
+    function reactKeyOf(el, prefix) {
+        try {
+            var keys = Object.getOwnPropertyNames(el);
+            for (var i = 0; i < keys.length; i++) {
+                if (keys[i].indexOf(prefix) === 0) return keys[i];
+            }
+        } catch (err) {
+        }
+        return null;
+    }
+
+    function isPlayerInstance(obj) {
+        try {
+            return !!(obj && (typeof obj === 'object' || typeof obj === 'function') && typeof obj.getQualities === 'function' && typeof obj.setQuality === 'function');
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function findPlayerInstance(video) {
+        if (!video) return null;
+        var cachedEntry = null;
+        try {
+            cachedEntry = playerInstances.get(video);
+        } catch (err) {
+        }
+        if (cachedEntry && cachedEntry.inst) {
+            if (isPlayerInstance(cachedEntry.inst) && Date.now() - (cachedEntry.at || 0) < 30000) return cachedEntry.inst;
+            try {
+                playerInstances.delete(video);
+            } catch (err) {
+            }
+        }
+        var missAt = 0;
+        try {
+            missAt = playerMissAt.get(video) || 0;
+        } catch (err) {
+        }
+        if (missAt && Date.now() - missAt < 5000) return null;
+        var inst = locatePlayerInstance(video);
+        try {
+            if (inst) playerInstances.set(video, { inst: inst, at: Date.now() });
+            else playerMissAt.set(video, Date.now());
+        } catch (err) {
+        }
+        return inst;
+    }
+
+    function locatePlayerInstance(video) {
+        try {
+            var el = video;
+            for (var lvl = 0; lvl < 6 && el; lvl++) {
+                var fiberKey = reactKeyOf(el, '__reactFiber$');
+                var fiber = fiberKey ? el[fiberKey] : null;
+                var sn = fiber ? fiber.stateNode : null;
+                if (sn) {
+                    var snKey = reactKeyOf(sn, '__reactFiber$');
+                    var rootFiber = snKey ? sn[snKey] : fiber;
+                    var cand = null;
+                    try {
+                        var c1 = rootFiber && rootFiber.child;
+                        var c2 = c1 && c1.child;
+                        var c3 = c2 && c2.sibling;
+                        if (c3 && c3.pendingProps) cand = c3.pendingProps.videoPlayer;
+                    } catch (err) {
+                    }
+                    if (isPlayerInstance(cand)) return cand;
+                }
+                el = el.parentElement;
+            }
+        } catch (err) {
+        }
+        try {
+            var roots = [];
+            var rootEl = video;
+            for (var rl = 0; rl < 4 && rootEl; rl++) {
+                var propsKey = reactKeyOf(rootEl, '__reactProps$');
+                if (propsKey) roots.push(rootEl[propsKey]);
+                var fKey = reactKeyOf(rootEl, '__reactFiber$');
+                var fib = fKey ? rootEl[fKey] : null;
+                var depth = 0;
+                while (fib && depth < 40) {
+                    if (fib.memoizedProps) roots.push(fib.memoizedProps);
+                    if (fib.stateNode) roots.push(fib.stateNode);
+                    var hook = fib.memoizedState;
+                    var hd = 0;
+                    while (hook && hd < 25) {
+                        if (hook.memoizedState && typeof hook.memoizedState === 'object') roots.push(hook.memoizedState);
+                        hook = hook.next;
+                        hd++;
+                    }
+                    fib = fib.return;
+                    depth++;
+                }
+                rootEl = rootEl.parentElement;
+                if (roots.length > 400) break;
+            }
+            var seen = new Set();
+            var queue = [];
+            for (var ri2 = 0; ri2 < roots.length; ri2++) queue.push({ v: roots[ri2], d: 0 });
+            var scanned = 0;
+            while (queue.length && scanned < 4000) {
+                var cur = queue.shift();
+                var obj = cur.v;
+                if (!obj || (typeof obj !== 'object' && typeof obj !== 'function')) continue;
+                if (seen.has(obj)) continue;
+                seen.add(obj);
+                scanned++;
+                if (isPlayerInstance(obj)) return obj;
+                if (cur.d < 6) {
+                    var keys = [];
+                    try {
+                        keys = Object.keys(obj);
+                    } catch (err) {
+                        continue;
+                    }
+                    for (var ki = 0; ki < keys.length && ki < 50; ki++) {
+                        if (keys[ki] === '__proto__') continue;
+                        var cv = null;
+                        try {
+                            cv = obj[keys[ki]];
+                        } catch (err) {
+                            continue;
+                        }
+                        if (cv && (typeof cv === 'object' || typeof cv === 'function')) queue.push({ v: cv, d: cur.d + 1 });
+                    }
+                }
+            }
+        } catch (err) {
+        }
+        return null;
+    }
+
+    function pickInstanceQuality(inst, effective) {
+        var levels = null;
+        try {
+            levels = inst.getQualities();
+        } catch (err) {
+            return null;
+        }
+        if (!Array.isArray(levels) || !levels.length) return null;
+        if (effective === 'highest') {
+            var best = null;
+            var bestScore = -1;
+            for (var i = 0; i < levels.length; i++) {
+                var lv = levels[i];
+                if (!lv) continue;
+                var h = typeof lv.height === 'number' ? lv.height : qualityHeight(lv.name || lv.label || '');
+                var br = typeof lv.bitrate === 'number' ? lv.bitrate : 0;
+                if (!h && !br) continue;
+                var score = h * 1000000 + br;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = lv;
+                }
+            }
+            return best;
+        }
+        var wantKey = qualityKey(effective);
+        var wantH = qualityHeight(effective);
+        for (var j = 0; j < levels.length; j++) {
+            var entry = levels[j];
+            if (!entry) continue;
+            var nm = entry.name || entry.label || '';
+            if (wantKey && qualityKey(nm) === wantKey) return entry;
+            if (wantH && typeof entry.height === 'number' && entry.height === wantH) return entry;
+            if (wantH && qualityHeight(nm) === wantH) return entry;
+        }
+        return null;
+    }
+
+    function instanceQualityMatches(inst, target) {
+        var current = null;
+        try {
+            current = typeof inst.getQuality === 'function' ? inst.getQuality() : null;
+        } catch (err) {
+            return false;
+        }
+        if (!current || !target) return false;
+        if (current === target) return true;
+        if (target.name && current.name) return current.name === target.name;
+        return !!(target.height && current.height && target.height === current.height);
+    }
+
+    function tryInstanceQuality(video) {
+        var effective = effectiveQuality();
+        if (!video || !effective) return false;
+        var info = getInfo(video);
+        var key = qualityKey(effective);
+        var inst = findPlayerInstance(video);
+        if (!inst) return false;
+        var target = pickInstanceQuality(inst, effective);
+        if (!target) return false;
+        try {
+            if (typeof inst.isAutoQualityMode === 'function' && typeof inst.setAutoQualityMode === 'function' && inst.isAutoQualityMode()) inst.setAutoQualityMode(false);
+        } catch (err) {
+        }
+        if (instanceQualityMatches(inst, target)) {
+            info.instancePendingFor = null;
+            return true;
+        }
+        var now = Date.now();
+        if (info.instancePendingFor === key && now - (info.instancePendingAt || 0) < 3000) return 'pending';
+        if (info.instancePendingFor === key && (info.instanceIssues || 0) >= 3) return false;
+        if (info.instancePendingFor !== key) info.instanceIssues = 0;
+        info.instanceIssues = (info.instanceIssues || 0) + 1;
+        info.instancePendingFor = key;
+        info.instancePendingAt = now;
+        try {
+            inst.setQuality(target);
+        } catch (err) {
+            try {
+                inst.setQuality(target.name || (target.height + 'p'));
+            } catch (err2) {
+                return false;
+            }
+        }
+        if (instanceQualityMatches(inst, target)) {
+            info.instancePendingFor = null;
+            return true;
+        }
+        return 'pending';
+    }
+
+    function applyInstanceVolume(video) {
+        if (!video) return;
+        var info = getInfo(video);
+        if (info.userSetVolume) return;
+        var targetVolume = highestVolume ? 1 : storedVolume;
+        var targetMuted = highestVolume ? false : storedMuted;
+        if (targetVolume === null && targetMuted === null) return;
+        var inst = findPlayerInstance(video);
+        if (!inst) return;
+        try {
+            if (targetMuted !== null && typeof inst.isMuted === 'function' && typeof inst.setMuted === 'function' && inst.isMuted() !== targetMuted) inst.setMuted(targetMuted);
+        } catch (err) {
+        }
+        try {
+            if (targetVolume !== null && typeof inst.getVolume === 'function' && typeof inst.setVolume === 'function' && inst.getVolume() !== targetVolume) inst.setVolume(targetVolume);
+        } catch (err) {
+        }
+    }
+
     function applyMediaSettings(video) {
         applyVolumeAndMute(video);
+        applyInstanceVolume(video);
         applySpeed(video);
     }
 
@@ -394,6 +651,10 @@
         var text = String(height);
         try {
             if (window.sessionStorage && window.sessionStorage.getItem('stream_quality') !== text) window.sessionStorage.setItem('stream_quality', text);
+        } catch (err) {
+        }
+        try {
+            if (window.localStorage && window.localStorage.getItem('stream_quality') !== text) window.localStorage.setItem('stream_quality', text);
         } catch (err) {
         }
     }
@@ -822,6 +1083,13 @@
             }
         }
         seedKickQuality();
+        var instanceResult = tryInstanceQuality(video);
+        if (instanceResult === true) {
+            info.qualityAppliedFor = key;
+            info.qualityVerified = true;
+            return true;
+        }
+        if (instanceResult === 'pending') return false;
         if (tryPlayerQuality(video)) {
             info.qualityAppliedFor = key;
             info.qualityVerified = true;
@@ -959,6 +1227,10 @@
         info.qualityAppliedFor = null;
         info.qualityVerified = false;
         info.qualityClicks = 0;
+        info.restoreAttempts = 0;
+        info.instancePendingFor = null;
+        info.instancePendingAt = 0;
+        info.instanceIssues = 0;
         info.restoreTarget = null;
         info.restoreAt = null;
         info.userSet = false;
@@ -1332,7 +1604,16 @@
         spyInternalQuality();
         try {
             var watchVideo = (currentVideo && currentVideo.isConnected !== false) ? currentVideo : pickVideo();
+            if (watchVideo && watchVideo !== currentVideo && pickVideo() === watchVideo) {
+                if (currentUuid) initVideo(watchVideo, currentUuid);
+                else if (isMainPlayer(watchVideo)) initLiveMedia(watchVideo);
+            }
             if (watchVideo && effectiveQuality()) tryApplyQuality(watchVideo);
+            if (watchVideo && !gestureActive) applyMediaSettings(watchVideo);
+            if (currentUuid && watchVideo && watchVideo === currentVideo) {
+                if (isFiniteNumber(positions[currentUuid]) && getInfo(watchVideo).landedUuid !== currentUuid) tryRestore(watchVideo, currentUuid);
+                if (!watchVideo.paused) savePosition(watchVideo, currentUuid, false);
+            }
         } catch (err) {
         }
         var uuid = currentUuidFromUrl();
