@@ -22,6 +22,15 @@ Versions are per script.
 - Supersedes the abandoned `ytm-optimize` (removed 2026-12-08), whose animation-only approach showed no speed gain beyond the press effect.
 Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-multi-copy) were unpublished intermediate bumps folded into 1.2.4, 1.1.1, and 1.2.1 respectively.
 
+## [kick-optimizer 1.2.2] - 2026-12-16
+
+### Fixed
+
+- Last-position saving no longer deletes the saved time when playback starts near zero: the under-3-seconds delete now requires a genuine user seek, SPA navigation no longer saves under the new video's id, and a playing replacement player can take over from a stale one.
+- Live and recorded playback are now differentiated by duration: live streams (`duration` Infinity) never save or restore positions and recorded videos (finite duration) always do; the script now also runs on live channel pages for quality, volume, mute, and speed memory, and clip pages save positions too.
+- Auto-highest quality now latches: seeding overwrites Kick's stored quality instead of yielding to it, the player-API path can select the highest level, the settings menu is opened automatically when needed, and a failed or unverified attempt retries instead of locking out.
+- Auto-highest volume now latches: Kick's own boot-time volume changes (including on a fresh install) no longer permanently switch the setting off; only a real user gesture does.
+
 ## [kick-optimizer 1.2.1] - 2026-12-15
 
 ### Changed

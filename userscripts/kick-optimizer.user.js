@@ -1,10 +1,9 @@
 // ==UserScript==
 // @name        Kick Optimizer
 // @namespace   kick-optimizer
-// @version     1.2.1
-// @description Position, highest quality and volume, mute, and speed memory for Kick videos, with instant animations.
-// @match       *://kick.com/videos/*
-// @match       *://kick.com/*/videos/*
+// @version     1.2.2
+// @description Position memory for recorded Kick videos, plus highest quality and volume, mute, and speed memory for live and recorded videos, with instant animations.
+// @match       *://kick.com/*
 // @grant       GM_getValue
 // @grant       GM_setValue
 // @grant       GM_registerMenuCommand
@@ -86,7 +85,7 @@
     function getInfo(video) {
         var info = infos.get(video);
         if (!info) {
-            info = { time: Date.now(), userSet: false, userSetVolume: false, userSetRate: false, guardVolumeCount: 0, guardVolumeValue: null, guardRateCount: 0, guardRateValue: null, seekedUuid: null, landedUuid: null, restoreTarget: null, restoreAt: null, gen: 0, timers: [], restoreTimers: [], mediaTimers: [], qualityTimers: [], restoredUuid: null, qualityAppliedFor: null };
+            info = { time: Date.now(), readyAt: null, menuOpenAt: null, userSet: false, userSetVolume: false, userSetRate: false, guardVolumeCount: 0, guardVolumeValue: null, guardRateCount: 0, guardRateValue: null, seekedUuid: null, landedUuid: null, restoreTarget: null, restoreAt: null, gen: 0, timers: [], restoreTimers: [], mediaTimers: [], qualityTimers: [], restoredUuid: null, qualityAppliedFor: null };
             infos.set(video, info);
         }
         if (!info.timers) info.timers = [];
@@ -111,6 +110,10 @@
         var text = typeof url === 'string' ? url : '';
         var match = text.match(/\/videos\/([0-9a-fA-F-]{36}|[^/?#]+)/);
         if (match && match[1]) return match[1];
+        var clipMatch = text.match(/\/clips\/(clip_[^/?#]+)/);
+        if (clipMatch && clipMatch[1]) return clipMatch[1];
+        var queryMatch = text.match(/[?&]clip=(clip_[^/?#]+)/);
+        if (queryMatch && queryMatch[1]) return queryMatch[1];
         return null;
     }
 
@@ -156,7 +159,7 @@
         if (!force && now - lastSaveAt < SAVE_INTERVAL_MS) return;
         try {
             var previewDuration = video.duration;
-            if (isFiniteNumber(previewDuration) && previewDuration <= 60) return;
+            if (isFiniteNumber(previewDuration) && previewDuration <= 60 && video.loop === true) return;
             if (video.ended === true) {
                 if (Object.prototype.hasOwnProperty.call(positions, uuid)) {
                     delete positions[uuid];
@@ -168,8 +171,9 @@
             var time = video.currentTime;
             var duration = video.duration;
             if (!isFiniteNumber(time)) return;
+            if (!isFiniteNumber(duration)) return;
             if (time < MIN_RESTORE_SECONDS) {
-                if (Object.prototype.hasOwnProperty.call(positions, uuid)) {
+                if (getInfo(video).seekedUuid === uuid && Object.prototype.hasOwnProperty.call(positions, uuid)) {
                     delete positions[uuid];
                     lastSaveAt = now;
                     writePositions();
@@ -325,8 +329,19 @@
     function consumeExpected(map, video, value, info) {
         var expected = map.get(video);
         if (!expected) return false;
-        map.delete(video);
-        return expected.value === value && expected.gen === info.gen && Date.now() - expected.time <= 1000;
+        if (expected.gen !== info.gen) {
+            map.delete(video);
+            return false;
+        }
+        if (Date.now() - expected.time > 2500) {
+            map.delete(video);
+            return false;
+        }
+        if (expected.value === value) {
+            map.delete(video);
+            return true;
+        }
+        return false;
     }
 
     function normalizeLabel(text) {
@@ -364,17 +379,11 @@
 
     function seedKickQuality() {
         var height = qualityHeight(storedQuality);
-        if (!height && highestQuality && !storedQuality) height = 2160;
+        if (!height && highestQuality && !storedQuality) height = 1080;
         if (!height) return;
-        var existing = internalQualityHeight();
-        if (existing && existing !== height) return;
         var text = String(height);
         try {
             if (window.sessionStorage && window.sessionStorage.getItem('stream_quality') !== text) window.sessionStorage.setItem('stream_quality', text);
-        } catch (err) {
-        }
-        try {
-            if (window.localStorage && window.localStorage.getItem('stream_quality') !== text) window.localStorage.setItem('stream_quality', text);
         } catch (err) {
         }
     }
@@ -503,10 +512,11 @@
         return highestMode ? bestHighest : (scopedFallback || bestLower);
     }
 
-    function playerQualityMatches(scope) {
-        if (!scope || !storedQuality) return null;
-        var wantedKey = qualityKey(storedQuality);
-        var wantedHeight = qualityHeight(storedQuality);
+    function playerQualityMatches(scope, wantedLabel) {
+        var wanted = wantedLabel || storedQuality;
+        if (!scope || !wanted) return null;
+        var wantedKey = qualityKey(wanted);
+        var wantedHeight = qualityHeight(wanted);
         var values = [];
         var getters = ['getQuality', 'getCurrentQuality', 'getQualityLevel'];
         for (var gi = 0; gi < getters.length; gi++) {
@@ -562,12 +572,59 @@
     }
 
     function tryPlayerQuality(video) {
-        if (!video || !storedQuality || isAutoLabel(storedQuality)) return false;
+        if (!video) return false;
+        var highestMode = highestQuality && effectiveQuality() === 'highest';
+        if (!highestMode && (!storedQuality || isAutoLabel(storedQuality))) return false;
         var scopes = collectPlayerScopes(video);
         for (var i = 0; i < scopes.length; i++) {
             var scope = scopes[i];
             if (!scope) continue;
             try {
+                if (highestMode) {
+                    var topLevels = scope.levels;
+                    if (typeof topLevels === 'function') topLevels = topLevels();
+                    if (Array.isArray(topLevels) && topLevels.length) {
+                        var topBest = null;
+                        var topBestScore = -1;
+                        for (var tj = 0; tj < topLevels.length; tj++) {
+                            var topLevel = topLevels[tj];
+                            if (!topLevel) continue;
+                            var topHeight = typeof topLevel.height === 'number' ? topLevel.height : qualityHeight(topLevel.label || topLevel.name || '');
+                            var topRate = typeof topLevel.frameRate === 'number' ? topLevel.frameRate : (typeof topLevel.framerate === 'number' ? topLevel.framerate : 0);
+                            if (!topHeight) continue;
+                            var topScore = topHeight * 1000 + topRate;
+                            if (topScore > topBestScore) {
+                                topBestScore = topScore;
+                                topBest = topLevel;
+                            }
+                        }
+                        if (topBest) {
+                            var topLabel = topBest.label || topBest.name || (topBest.height + 'p');
+                            var topTried = false;
+                            if (typeof scope.setQuality === 'function') {
+                                topTried = true;
+                                scope.setQuality(topLabel);
+                                if (playerQualityMatches(scope, topLabel) === true) return true;
+                            }
+                            if (!topTried && typeof scope.setQualityLevel === 'function') {
+                                topTried = true;
+                                scope.setQualityLevel(topLabel);
+                                if (playerQualityMatches(scope, topLabel) === true) return true;
+                            }
+                            if (!topTried && typeof scope.setCurrentQuality === 'function') {
+                                topTried = true;
+                                scope.setCurrentQuality(topLabel);
+                                if (playerQualityMatches(scope, topLabel) === true) return true;
+                            }
+                            for (var tk = 0; tk < topLevels.length; tk++) {
+                                if (topLevels[tk]) topLevels[tk].enabled = topLevels[tk] === topBest;
+                            }
+                            if (playerQualityMatches(scope, topLabel) === true) return true;
+                            continue;
+                        }
+                    }
+                    continue;
+                }
                 var triedSetter = false;
                 if (typeof scope.setQuality === 'function') {
                     triedSetter = true;
@@ -608,44 +665,134 @@
         return false;
     }
 
+    function openQualityMenu(video) {
+        if (!video) return;
+        var info = getInfo(video);
+        var now = Date.now();
+        if (info.menuOpenAt && now - info.menuOpenAt < 800) return;
+        try {
+            var openMenu = document.querySelector ? document.querySelector('[role="menu"],[role="listbox"]') : null;
+            if (openMenu) {
+                var openRect = openMenu.getBoundingClientRect ? openMenu.getBoundingClientRect() : null;
+                var openStyle = window.getComputedStyle ? window.getComputedStyle(openMenu) : null;
+                if (openRect && openRect.width > 0 && openRect.height > 0 && !(openStyle && (openStyle.display === 'none' || openStyle.visibility === 'hidden' || parseFloat(openStyle.opacity) === 0))) return;
+            }
+        } catch (err) {
+        }
+        var container = null;
+        try {
+            container = video.closest ? video.closest('[data-testid*="player" i],[class*="player" i]') : null;
+        } catch (err) {
+        }
+        if (!container) {
+            try {
+                container = video.parentElement || null;
+            } catch (err) {
+            }
+        }
+        var cog = null;
+        var roots = [];
+        if (container) roots.push(container);
+        roots.push(document);
+        for (var ri = 0; ri < roots.length && !cog; ri++) {
+            var buttons = null;
+            try {
+                buttons = roots[ri].querySelectorAll ? roots[ri].querySelectorAll('button,[role="button"]') : null;
+            } catch (err) {
+                continue;
+            }
+            if (!buttons) continue;
+            for (var bi = 0; bi < buttons.length; bi++) {
+                var button = buttons[bi];
+                if (!button || button.isConnected === false) continue;
+                var label = '';
+                try {
+                    label = String(button.getAttribute('aria-label') || button.getAttribute('title') || '').toLowerCase();
+                } catch (err) {
+                }
+                if (label.indexOf('settings') !== -1) {
+                    cog = button;
+                    break;
+                }
+                try {
+                    if (button.querySelector && button.querySelector('svg path[d*="M25"]')) {
+                        cog = button;
+                        break;
+                    }
+                } catch (err) {
+                }
+            }
+        }
+        if (!cog || typeof cog.click !== 'function') return;
+        info.menuOpenAt = now;
+        var hoverTarget = container || cog;
+        var hoverTypes = ['mouseenter', 'mouseover', 'mousemove'];
+        for (var hi = 0; hi < hoverTypes.length; hi++) {
+            try {
+                hoverTarget.dispatchEvent(new MouseEvent(hoverTypes[hi], { bubbles: true, cancelable: true }));
+            } catch (err) {
+                break;
+            }
+        }
+        try {
+            cog.click();
+        } catch (err) {
+        }
+    }
+
     function tryApplyQuality(video) {
         var effective = effectiveQuality();
         if (!video || !effective) return false;
+        var internalAtEntry = internalQualityHeight();
+        seedKickQuality();
         var info = getInfo(video);
         var key = qualityKey(effective);
         var highestMode = effective === 'highest';
         if (info.qualityAppliedFor === key) {
-            if (!qualityHeight(effective)) return true;
-            var scopesNow = collectPlayerScopes(video);
-            var verdict = null;
-            for (var si = 0; si < scopesNow.length; si++) {
-                var scopeNow = scopesNow[si];
-                if (!scopeNow) continue;
-                var scopeVerdict = playerQualityMatches(scopeNow);
-                if (scopeVerdict === true) { verdict = true; break; }
-                if (scopeVerdict === false) verdict = false;
+            if (highestMode) {
+                var highestNow = internalAtEntry;
+                if (highestNow && highestNow >= 1080) return true;
+                info.qualityAppliedFor = null;
+                info.qualityAttemptedFor = null;
+            } else {
+                var scopesNow = collectPlayerScopes(video);
+                var verdict = null;
+                for (var si = 0; si < scopesNow.length; si++) {
+                    var scopeNow = scopesNow[si];
+                    if (!scopeNow) continue;
+                    var scopeVerdict = playerQualityMatches(scopeNow);
+                    if (scopeVerdict === true) { verdict = true; break; }
+                    if (scopeVerdict === false) verdict = false;
+                }
+                if (verdict === true) return true;
+                var internalNow = internalAtEntry;
+                if (verdict === null && internalNow && internalNow === qualityHeight(effective)) return true;
+                info.qualityAppliedFor = null;
+                info.qualityAttemptedFor = null;
             }
-            if (verdict === true) return true;
-            var internalNow = internalQualityHeight();
-            if (verdict === null && internalNow && internalNow === qualityHeight(effective)) return true;
-            info.qualityAppliedFor = null;
-            info.qualityAttemptedFor = null;
         }
         if (tryPlayerQuality(video)) {
             info.qualityAppliedFor = key;
             return true;
         }
         if (info.pendingVerifyFor === key) {
-            var pendingInternal = internalQualityHeight();
+            var pendingInternal = internalAtEntry;
             if (pendingInternal && pendingInternal !== info.pendingInternalBefore && (!qualityHeight(effective) || pendingInternal === qualityHeight(effective))) {
                 info.qualityAppliedFor = key;
                 info.pendingVerifyFor = null;
                 return true;
             }
+            if (pendingInternal === info.pendingInternalBefore || !pendingInternal) {
+                info.pendingVerifyFor = null;
+                info.qualityAttemptedFor = null;
+            }
         }
         if (info.qualityAttemptedFor === key) return false;
         var item = findQualityMenuItem();
-        if (!item || typeof item.click !== 'function') return false;
+        if (!item || typeof item.click !== 'function') {
+            openQualityMenu(video);
+            return false;
+        }
         var clickedLabel = normalizeLabel(item.textContent || '');
         var clickedKey = qualityKey(clickedLabel);
         var clickedHeight = qualityHeight(clickedLabel);
@@ -669,7 +816,6 @@
             item.click();
         } catch (err) {
             syntheticClickAt = 0;
-            if (isMatch) info.qualityAttemptedFor = key;
             return false;
         }
         syntheticClickAt = 0;
@@ -686,7 +832,7 @@
             ariaAfter = !!(item.getAttribute && (item.getAttribute('aria-checked') === 'true' || item.getAttribute('aria-selected') === 'true'));
         } catch (err) {
         }
-        var internalChanged = internalAfter && internalAfter !== internalBefore && (!qualityHeight(effective) || internalAfter === qualityHeight(effective));
+        var internalChanged = internalAfter && internalAfter !== internalBefore && (highestMode ? (clickedHeight && internalAfter === clickedHeight) : (!qualityHeight(effective) || internalAfter === qualityHeight(effective)));
         if ((ariaAfter && !ariaBefore) || internalChanged) {
             info.qualityAppliedFor = key;
             info.pendingVerifyFor = null;
@@ -763,6 +909,8 @@
         info.userSet = false;
         info.userSetVolume = false;
         info.userSetRate = false;
+        info.readyAt = null;
+        info.menuOpenAt = null;
         info.guardVolumeCount = 0;
         info.guardVolumeValue = null;
         info.guardRateCount = 0;
@@ -789,6 +937,30 @@
         scheduleQuality(video);
     }
 
+    function isMainPlayer(video) {
+        if (!video || video.isConnected === false) return false;
+        try {
+            if (video.loop === true) return false;
+            if (!(typeof video.duration === 'number' && video.duration > 60)) return false;
+            if (!(video.videoWidth >= 480)) return false;
+            if (!(video.readyState >= 2)) return false;
+            return true;
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function initLiveMedia(video) {
+        if (!video) return;
+        currentVideo = video;
+        currentUuid = null;
+        resetVideo(video);
+        seedKickQuality();
+        applyMediaSettings(video);
+        reinforceMediaSettings(video);
+        scheduleQuality(video);
+    }
+
     function pickVideo() {
         var videos = null;
         try {
@@ -806,14 +978,14 @@
             video = videos[i];
             if (!video || video.isConnected === false) continue;
             var score = 0;
-            if (typeof video.duration === 'number' && isFinite(video.duration) && video.duration > 60) score += 4;
+            if (typeof video.duration === 'number' && video.duration > 60) score += 4;
             if (video.videoWidth >= 480) score += 2;
             if (video.paused !== true && video.ended !== true) score += 1;
             if (video.readyState >= 2) score += 1;
-            if (video === currentVideo) score += 3;
+            if (video === currentVideo && video.paused !== true) score += 3;
             if (video.loop === true) score -= 3;
             if (video.muted === true) score -= 1;
-            if (score > bestScore) {
+            if (score > bestScore || (score === bestScore && best && best.paused === true && video.paused !== true)) {
                 bestScore = score;
                 best = video;
             }
@@ -834,6 +1006,8 @@
                 currentUuid = null;
                 currentVideo = null;
             }
+            var liveVideo = pickVideo();
+            if (liveVideo && liveVideo !== currentVideo && isMainPlayer(liveVideo)) initLiveMedia(liveVideo);
             return;
         }
         var video = pickVideo();
@@ -857,17 +1031,23 @@
         var video = event.target;
         if (!video || video.tagName !== 'VIDEO') return;
         var uuid = currentUuidFromUrl();
-        if (!uuid) return;
+        if (!uuid) {
+            if (video !== currentVideo && !(pickVideo() === video && isMainPlayer(video))) return;
+            if (video !== currentVideo) initLiveMedia(video);
+            if (event.type === 'timeupdate' || event.type === 'pause' || event.type === 'ended' || event.type === 'seeked' || event.type === 'seeking') return;
+        }
         if (event.type === 'timeupdate') {
-            if (video === currentVideo) savePosition(video, uuid, false);
+            if (video !== currentVideo && pickVideo() === video) initVideo(video, uuid);
+            if (video === currentVideo && uuid === currentUuid) savePosition(video, uuid, false);
             return;
         }
         if (event.type === 'pause') {
-            if (video === currentVideo) savePosition(video, uuid, true);
+            if (video !== currentVideo && pickVideo() === video) initVideo(video, uuid);
+            if (video === currentVideo && uuid === currentUuid) savePosition(video, uuid, true);
             return;
         }
         if (event.type === 'ended') {
-            if (video === currentVideo) savePosition(video, uuid, true);
+            if (video === currentVideo && uuid === currentUuid) savePosition(video, uuid, true);
             return;
         }
         if (event.type === 'volumechange') {
@@ -888,18 +1068,12 @@
                 return;
             }
             if (consumeExpected(expectedMuted, video, video.muted, info)) return;
-            if (Date.now() - info.time < 1200 && !info.userSetVolume && (storedVolume !== null || storedMuted !== null)) {
-                if (info.guardVolumeCount && video.volume !== info.guardVolumeValue) {
-                    info.userSetVolume = true;
-                    info.userSet = true;
-                    highestVolume = false;
-                    storeValue(KEY_HIGHEST_VOLUME, false);
-                } else {
-                    info.guardVolumeCount = 1;
-                    info.guardVolumeValue = video.volume;
-                    applyVolumeAndMute(video);
-                    return;
-                }
+            var bootAnchor = Math.max(info.time, info.readyAt || 0);
+            var inBoot = Date.now() - bootAnchor < 2500;
+            var gestured = lastGestureAt && Date.now() - lastGestureAt < 1500;
+            if (!info.userSetVolume && inBoot && !gestured && (highestVolume || storedVolume !== null || storedMuted !== null)) {
+                applyVolumeAndMute(video);
+                return;
             }
             info.userSet = true;
             info.userSetVolume = true;
@@ -948,7 +1122,8 @@
             return;
         }
         if (event.type === 'seeked') {
-            if (video === currentVideo) savePosition(video, uuid, true);
+            if (video !== currentVideo && pickVideo() === video) initVideo(video, uuid);
+            if (video === currentVideo && uuid === currentUuid) savePosition(video, uuid, true);
             return;
         }
         if (currentVideo !== video || currentUuid !== uuid) {
@@ -956,6 +1131,7 @@
             return;
         }
         if (event.type === 'loadedmetadata' || event.type === 'canplay') {
+            getInfo(video).readyAt = Date.now();
             applyMediaSettings(video);
             scheduleRestore(video, uuid);
             tryApplyQuality(video);
@@ -1085,8 +1261,9 @@
         var uuid = currentUuidFromUrl();
         if (uuid !== currentUuid) {
             if (currentUuid) flushCurrent(true);
-            currentUuid = uuid;
             if (currentVideo) resetVideo(currentVideo);
+            currentUuid = null;
+            currentVideo = null;
             scheduleScan();
         }
     }
@@ -1166,7 +1343,11 @@
 
     var syntheticClickAt = 0;
     var lastInputAt = 0;
-    function onUserInput() { lastInputAt = Date.now(); }
+    var lastGestureAt = 0;
+    function onUserInput(event) {
+        lastInputAt = Date.now();
+        if (event && (event.type === 'mousedown' || event.type === 'touchstart' || event.type === 'keydown')) lastGestureAt = Date.now();
+    }
     document.addEventListener('mousedown', onUserInput, { capture: true });
     document.addEventListener('mousemove', onUserInput, { capture: true });
     document.addEventListener('touchstart', onUserInput, { capture: true });
