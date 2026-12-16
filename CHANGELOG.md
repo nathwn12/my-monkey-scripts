@@ -22,6 +22,15 @@ Versions are per script.
 - Supersedes the abandoned `ytm-optimize` (removed 2026-12-08), whose animation-only approach showed no speed gain beyond the press effect.
 Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-multi-copy) were unpublished intermediate bumps folded into 1.2.4, 1.1.1, and 1.2.1 respectively.
 
+## [kick-optimizer 1.2.3] - 2026-12-16
+
+### Fixed
+
+- Position restore no longer gets permanently blocked when Kick's player seeks on its own while you merely move the mouse: only real gestures (click, touch, keys, pointer held) count as your seek, and a landed restore clears the block.
+- Auto-highest volume no longer switches itself off: Kick's late boot sets and the volume it applies on an unmute click are re-raised to full instead of being saved as your preference; only changing volume while actively dragging or holding a key latches it off. Preferences already poisoned to Kick's factory 50% by earlier versions migrate back to auto-highest once.
+- Auto-highest quality now uses Kick's real player controls: the settings button is labeled "Quality", login-gated renditions are skipped for the highest available one, a 500 ms watcher keeps trying (opening the menu when needed) until Kick confirms the selection instead of relying on the seeded storage value, and clicking "Auto" in the menu now returns to auto-highest instead of disabling it.
+- Player selection prefers a real main player over preview elements when one exists.
+
 ## [kick-optimizer 1.2.2] - 2026-12-16
 
 ### Fixed

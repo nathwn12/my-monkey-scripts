@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Kick Optimizer
 // @namespace   kick-optimizer
-// @version     1.2.2
+// @version     1.2.3
 // @description Position memory for recorded Kick videos, plus highest quality and volume, mute, and speed memory for live and recorded videos, with instant animations.
 // @match       *://kick.com/*
 // @grant       GM_getValue
@@ -24,6 +24,7 @@
     var KEY_QUALITY = 'kick-optimizer.quality';
     var KEY_HIGHEST_QUALITY = 'kick-optimizer.highestQuality';
     var KEY_HIGHEST_VOLUME = 'kick-optimizer.highestVolume';
+    var KEY_MIGRATION_123 = 'kick-optimizer.migration123Done';
     var SAVE_INTERVAL_MS = 1000;
     var MAX_POSITIONS = 200;
     var MIN_RESTORE_SECONDS = 3;
@@ -69,6 +70,15 @@
     if (typeof highestQuality !== 'boolean') highestQuality = true;
     var highestVolume = loadValue(KEY_HIGHEST_VOLUME, true);
     if (typeof highestVolume !== 'boolean') highestVolume = true;
+    if (loadValue(KEY_MIGRATION_123, false) !== true && highestVolume === false && storedVolume === 0.5 && storedMuted === false) {
+        highestVolume = true;
+        storedVolume = null;
+        storedMuted = null;
+        storeValue(KEY_HIGHEST_VOLUME, true);
+        storeValue(KEY_VOLUME, null);
+        storeValue(KEY_MUTED, null);
+        storeValue(KEY_MIGRATION_123, true);
+    }
 
     var infos = new WeakMap();
     var expectedVolume = new WeakMap();
@@ -85,7 +95,7 @@
     function getInfo(video) {
         var info = infos.get(video);
         if (!info) {
-            info = { time: Date.now(), readyAt: null, menuOpenAt: null, userSet: false, userSetVolume: false, userSetRate: false, guardVolumeCount: 0, guardVolumeValue: null, guardRateCount: 0, guardRateValue: null, seekedUuid: null, landedUuid: null, restoreTarget: null, restoreAt: null, gen: 0, timers: [], restoreTimers: [], mediaTimers: [], qualityTimers: [], restoredUuid: null, qualityAppliedFor: null };
+            info = { time: Date.now(), readyAt: null, menuOpenAt: null, userSet: false, userSetVolume: false, userSetRate: false, guardVolumeCount: 0, guardVolumeValue: null, guardRateCount: 0, guardRateValue: null, seekedUuid: null, landedUuid: null, restoreTarget: null, restoreAt: null, gen: 0, timers: [], restoreTimers: [], mediaTimers: [], qualityTimers: [], restoredUuid: null, qualityAppliedFor: null, qualityVerified: false, qualityClicks: 0 };
             infos.set(video, info);
         }
         if (!info.timers) info.timers = [];
@@ -227,13 +237,13 @@
         if (target < MIN_RESTORE_SECONDS) return true;
         if (duration - target < END_MARGIN_SECONDS) return true;
         var info = getInfo(video);
-        if (info.seekedUuid === uuid) return true;
         var current = video.currentTime;
+        if (isFiniteNumber(current) && Math.abs(current - target) <= 1.5) { info.landedUuid = uuid; info.seekedUuid = null; return true; }
+        if (info.seekedUuid === uuid) return true;
         if (info.landedUuid === uuid) {
             if (!isFiniteNumber(current) || current >= target - 1.5) return true;
             info.landedUuid = null;
         }
-        if (isFiniteNumber(current) && Math.abs(current - target) <= 1.5) { info.landedUuid = uuid; return true; }
         try {
             info.restoreTarget = target;
             info.restoreAt = Date.now();
@@ -487,6 +497,7 @@
                 var hMatch = label.match(/(4320|2160|1440|1080|720|480|360|240|144)p(\d{0,3})/i);
                 if (/source/i.test(label)) hScore = 9999000;
                 else if (hMatch) hScore = parseInt(hMatch[1], 10) * 1000 + (hMatch[2] ? parseInt(hMatch[2], 10) : 0);
+                if (/login required/i.test(label)) hScore = -1;
                 if (hScore > bestHighestScore) {
                     bestHighestScore = hScore;
                     bestHighest = el;
@@ -694,6 +705,11 @@
         var roots = [];
         if (container) roots.push(container);
         roots.push(document);
+        var videoRect = null;
+        try {
+            videoRect = video.getBoundingClientRect ? video.getBoundingClientRect() : null;
+        } catch (err) {
+        }
         for (var ri = 0; ri < roots.length && !cog; ri++) {
             var buttons = null;
             try {
@@ -702,20 +718,38 @@
                 continue;
             }
             if (!buttons) continue;
+            var fromDocument = roots[ri] === document;
             for (var bi = 0; bi < buttons.length; bi++) {
                 var button = buttons[bi];
                 if (!button || button.isConnected === false) continue;
+                if (fromDocument && videoRect && button.getBoundingClientRect) {
+                    var buttonRect = null;
+                    try {
+                        buttonRect = button.getBoundingClientRect();
+                    } catch (err) {
+                    }
+                    if (buttonRect && !(buttonRect.width > 0 && buttonRect.height > 0 && buttonRect.bottom > videoRect.top && buttonRect.top < videoRect.bottom && buttonRect.right > videoRect.left && buttonRect.left < videoRect.right)) continue;
+                }
                 var label = '';
                 try {
                     label = String(button.getAttribute('aria-label') || button.getAttribute('title') || '').toLowerCase();
                 } catch (err) {
                 }
-                if (label.indexOf('settings') !== -1) {
+                if (label.indexOf('settings') !== -1 || label.indexOf('quality') !== -1) {
+                    cog = button;
+                    break;
+                }
+                var buttonText = '';
+                try {
+                    buttonText = String(button.textContent || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '').toLowerCase();
+                } catch (err) {
+                }
+                if (buttonText === 'settings' || buttonText === 'quality') {
                     cog = button;
                     break;
                 }
                 try {
-                    if (button.querySelector && button.querySelector('svg path[d*="M25"]')) {
+                    if (button.querySelector && (button.querySelector('svg path[d*="M25"]') || button.querySelector('svg path[d*="M17.5 8.33"]'))) {
                         cog = button;
                         break;
                     }
@@ -723,17 +757,35 @@
                 }
             }
         }
-        if (!cog || typeof cog.click !== 'function') return;
         info.menuOpenAt = now;
-        var hoverTarget = container || cog;
-        var hoverTypes = ['mouseenter', 'mouseover', 'mousemove'];
-        for (var hi = 0; hi < hoverTypes.length; hi++) {
-            try {
-                hoverTarget.dispatchEvent(new MouseEvent(hoverTypes[hi], { bubbles: true, cancelable: true }));
-            } catch (err) {
-                break;
+        var hoverX = 0;
+        var hoverY = 0;
+        try {
+            var hoverRect = cog && cog.getBoundingClientRect ? cog.getBoundingClientRect() : (videoRect || (video.getBoundingClientRect ? video.getBoundingClientRect() : null));
+            if (hoverRect) {
+                hoverX = hoverRect.left + hoverRect.width / 2;
+                hoverY = hoverRect.top + hoverRect.height / 2;
+            }
+        } catch (err) {
+        }
+        var hoverTargets = [];
+        var hoverCandidates = [video, container, cog];
+        for (var hci = 0; hci < hoverCandidates.length; hci++) {
+            var hoverNode = hoverCandidates[hci];
+            if (hoverNode && hoverTargets.indexOf(hoverNode) === -1) hoverTargets.push(hoverNode);
+        }
+        var hoverTypes = ['pointerenter', 'pointerover', 'mouseenter', 'mouseover', 'pointermove', 'mousemove'];
+        for (var hti = 0; hti < hoverTargets.length; hti++) {
+            for (var hi = 0; hi < hoverTypes.length; hi++) {
+                try {
+                    var HoverCtor = typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
+                    hoverTargets[hti].dispatchEvent(new HoverCtor(hoverTypes[hi], { bubbles: true, cancelable: true, clientX: hoverX, clientY: hoverY, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
+                } catch (err) {
+                    break;
+                }
             }
         }
+        if (!cog || typeof cog.click !== 'function') return;
         try {
             cog.click();
         } catch (err) {
@@ -744,14 +796,12 @@
         var effective = effectiveQuality();
         if (!video || !effective) return false;
         var internalAtEntry = internalQualityHeight();
-        seedKickQuality();
         var info = getInfo(video);
         var key = qualityKey(effective);
         var highestMode = effective === 'highest';
         if (info.qualityAppliedFor === key) {
             if (highestMode) {
-                var highestNow = internalAtEntry;
-                if (highestNow && highestNow >= 1080) return true;
+                if (info.qualityVerified) return true;
                 info.qualityAppliedFor = null;
                 info.qualityAttemptedFor = null;
             } else {
@@ -771,23 +821,25 @@
                 info.qualityAttemptedFor = null;
             }
         }
+        seedKickQuality();
         if (tryPlayerQuality(video)) {
             info.qualityAppliedFor = key;
+            info.qualityVerified = true;
             return true;
         }
         if (info.pendingVerifyFor === key) {
             var pendingInternal = internalAtEntry;
             if (pendingInternal && pendingInternal !== info.pendingInternalBefore && (!qualityHeight(effective) || pendingInternal === qualityHeight(effective))) {
                 info.qualityAppliedFor = key;
+                info.qualityVerified = true;
                 info.pendingVerifyFor = null;
                 return true;
             }
-            if (pendingInternal === info.pendingInternalBefore || !pendingInternal) {
-                info.pendingVerifyFor = null;
-                info.qualityAttemptedFor = null;
-            }
+            info.pendingVerifyFor = null;
+            info.qualityAttemptedFor = null;
         }
         if (info.qualityAttemptedFor === key) return false;
+        if ((info.qualityClicks || 0) >= 3) return false;
         var item = findQualityMenuItem();
         if (!item || typeof item.click !== 'function') {
             openQualityMenu(video);
@@ -811,6 +863,12 @@
             ariaBefore = !!(item.getAttribute && (item.getAttribute('aria-checked') === 'true' || item.getAttribute('aria-selected') === 'true'));
         } catch (err) {
         }
+        if (ariaBefore && !isLower) {
+            info.qualityAppliedFor = key;
+            info.qualityVerified = true;
+            info.pendingVerifyFor = null;
+            return true;
+        }
         syntheticClickAt = Date.now();
         try {
             item.click();
@@ -823,6 +881,7 @@
             info.lowerClickedFor = key;
             return false;
         }
+        info.qualityClicks = (info.qualityClicks || 0) + 1;
         info.qualityAttemptedFor = key;
         info.pendingVerifyFor = key;
         info.pendingInternalBefore = internalBefore;
@@ -835,6 +894,7 @@
         var internalChanged = internalAfter && internalAfter !== internalBefore && (highestMode ? (clickedHeight && internalAfter === clickedHeight) : (!qualityHeight(effective) || internalAfter === qualityHeight(effective)));
         if ((ariaAfter && !ariaBefore) || internalChanged) {
             info.qualityAppliedFor = key;
+            info.qualityVerified = true;
             info.pendingVerifyFor = null;
             return true;
         }
@@ -868,16 +928,9 @@
         if (isAutoLabel(normalized)) {
             storedQuality = null;
             storeValue(KEY_QUALITY, null);
-            highestQuality = false;
-            storeValue(KEY_HIGHEST_QUALITY, false);
-            try {
-                if (window.sessionStorage) window.sessionStorage.removeItem('stream_quality');
-            } catch (err) {
-            }
-            try {
-                if (window.localStorage) window.localStorage.removeItem('stream_quality');
-            } catch (err) {
-            }
+            highestQuality = true;
+            storeValue(KEY_HIGHEST_QUALITY, true);
+            seedKickQuality();
             return;
         }
         storedQuality = normalized;
@@ -904,6 +957,8 @@
         spyCandidateSince = 0;
         info.restoredUuid = null;
         info.qualityAppliedFor = null;
+        info.qualityVerified = false;
+        info.qualityClicks = 0;
         info.restoreTarget = null;
         info.restoreAt = null;
         info.userSet = false;
@@ -969,6 +1024,10 @@
             return null;
         }
         if (!videos || !videos.length) return null;
+        var anyMain = false;
+        for (var mi = 0; mi < videos.length; mi++) {
+            if (isMainPlayer(videos[mi])) { anyMain = true; break; }
+        }
         var i;
         var video;
         i = 0;
@@ -977,6 +1036,7 @@
         for (i = 0; i < videos.length; i++) {
             video = videos[i];
             if (!video || video.isConnected === false) continue;
+            if (anyMain && !isMainPlayer(video)) continue;
             var score = 0;
             if (typeof video.duration === 'number' && video.duration > 60) score += 4;
             if (video.videoWidth >= 480) score += 2;
@@ -1047,6 +1107,7 @@
             return;
         }
         if (event.type === 'ended') {
+            if (video !== currentVideo && pickVideo() === video) initVideo(video, uuid);
             if (video === currentVideo && uuid === currentUuid) savePosition(video, uuid, true);
             return;
         }
@@ -1067,11 +1128,20 @@
                 }
                 return;
             }
-            if (consumeExpected(expectedMuted, video, video.muted, info)) return;
+            if (consumeExpected(expectedMuted, video, video.muted, info)) {
+                if (!gestureActive) {
+                    if (highestVolume && !info.userSetVolume) applyVolumeAndMute(video);
+                    return;
+                }
+            }
             var bootAnchor = Math.max(info.time, info.readyAt || 0);
             var inBoot = Date.now() - bootAnchor < 2500;
             var gestured = lastGestureAt && Date.now() - lastGestureAt < 1500;
-            if (!info.userSetVolume && inBoot && !gestured && (highestVolume || storedVolume !== null || storedMuted !== null)) {
+            if (!info.userSetVolume && highestVolume && !gestureActive) {
+                applyVolumeAndMute(video);
+                return;
+            }
+            if (!info.userSetVolume && !highestVolume && inBoot && !gestured && (storedVolume !== null || storedMuted !== null)) {
                 applyVolumeAndMute(video);
                 return;
             }
@@ -1116,7 +1186,7 @@
             if (video === currentVideo || pickVideo() === video) {
                 var seekInfo = getInfo(video);
                 var expectedSeek = seekInfo.restoreAt && Date.now() - seekInfo.restoreAt < 750 && Math.abs(video.currentTime - seekInfo.restoreTarget) <= 1;
-                var recentInput = Date.now() - lastInputAt < 1500;
+                var recentInput = gestureActive || (lastGestureAt && Date.now() - lastGestureAt < 1500);
                 if (!expectedSeek && recentInput && (video.currentTime > 2 || seekInfo.landedUuid === uuid || !seekInfo.restoreAt)) seekInfo.seekedUuid = uuid;
             }
             return;
@@ -1172,6 +1242,8 @@
             var info = getInfo(currentVideo);
             info.qualityAppliedFor = null;
             info.qualityAttemptedFor = null;
+            info.qualityVerified = false;
+            info.qualityClicks = 0;
             if (isAutoLabel(label)) {
                 info.pendingVerifyFor = null;
             } else {
@@ -1258,6 +1330,11 @@
 
     function pollUrl() {
         spyInternalQuality();
+        try {
+            var watchVideo = (currentVideo && currentVideo.isConnected !== false) ? currentVideo : pickVideo();
+            if (watchVideo && effectiveQuality()) tryApplyQuality(watchVideo);
+        } catch (err) {
+        }
         var uuid = currentUuidFromUrl();
         if (uuid !== currentUuid) {
             if (currentUuid) flushCurrent(true);
@@ -1344,14 +1421,32 @@
     var syntheticClickAt = 0;
     var lastInputAt = 0;
     var lastGestureAt = 0;
+    var gestureActive = false;
     function onUserInput(event) {
         lastInputAt = Date.now();
-        if (event && (event.type === 'mousedown' || event.type === 'touchstart' || event.type === 'keydown')) lastGestureAt = Date.now();
+        if (!event) return;
+        if (event.type === 'mousedown' || event.type === 'touchstart' || event.type === 'keydown') {
+            gestureActive = true;
+            lastGestureAt = Date.now();
+        } else if (event.type === 'mouseup' || event.type === 'touchend' || event.type === 'touchcancel' || event.type === 'keyup') {
+            gestureActive = false;
+        } else if (event.type === 'mousemove' && event.buttons > 0) {
+            gestureActive = true;
+            lastGestureAt = Date.now();
+        }
     }
     document.addEventListener('mousedown', onUserInput, { capture: true });
     document.addEventListener('mousemove', onUserInput, { capture: true });
     document.addEventListener('touchstart', onUserInput, { capture: true });
     document.addEventListener('keydown', onUserInput, { capture: true });
+    document.addEventListener('mouseup', onUserInput, { capture: true });
+    document.addEventListener('touchend', onUserInput, { capture: true });
+    document.addEventListener('touchcancel', onUserInput, { capture: true });
+    document.addEventListener('keyup', onUserInput, { capture: true });
+    try {
+        window.addEventListener('blur', function () { gestureActive = false; });
+    } catch (err) {
+    }
     document.addEventListener('loadedmetadata', onMediaEvent, { capture: true });
     document.addEventListener('canplay', onMediaEvent, { capture: true });
     document.addEventListener('timeupdate', onMediaEvent, { capture: true });

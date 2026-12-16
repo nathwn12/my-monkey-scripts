@@ -42,7 +42,7 @@ NPM Stats adds last-month and all-time download counts to npm package pages.
 | --- | --- | --- | --- |
 | Nyaa Multi-Copy | Acts only on pages containing torrent-list tables / magnet-bearing rows. Adds a checkbox to those rows and copies the selected magnet links to the clipboard. | 1.2.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
 | TikTok Optimizer | Volume memory, pause guard, and faster scrolling for TikTok on www.tiktok.com pages. | 1.2.5 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/tiktok-assist.user.js) |
-| Kick Optimizer | Position memory for recorded Kick videos, plus highest quality and volume, mute, and speed memory for live and recorded videos on kick.com, with instant animations. | 1.2.2 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/kick-optimizer.user.js) |
+| Kick Optimizer | Position memory for recorded Kick videos, plus highest quality and volume, mute, and speed memory for live and recorded videos on kick.com, with instant animations. | 1.2.3 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/kick-optimizer.user.js) |
 | YouTube Music Optimizer | API response cache and hover preload for playlists and albums, player volume, mute, and rate memory, and image hints on music.youtube.com pages. | 1.0.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/ytm-optimizer.user.js) |
 | NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.1.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
 
