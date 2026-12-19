@@ -123,7 +123,6 @@
             info = { time: Date.now(), userSet: false, suppressed: false, gen: 0, timers: [] };
             volumeSeen.set(video, info);
         }
-        if (!info.timers) info.timers = [];
         return info;
     }
 
