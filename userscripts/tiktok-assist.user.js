@@ -57,26 +57,12 @@
     var intendedVideo = null;
     var swallowedPauses = new Set();
     var persistTimer = null;
-    var volumeErrorLogged = false;
-    var styleErrorLogged = false;
-    var persistErrorLogged = false;
+    var warnedKinds = new Set();
 
-    function warnVolume(err) {
-        if (volumeErrorLogged) return;
-        volumeErrorLogged = true;
-        if (typeof console !== 'undefined' && console.warn) console.warn('[tiktok-assist] volume setter failed', err);
-    }
-
-    function warnStyle(err) {
-        if (styleErrorLogged) return;
-        styleErrorLogged = true;
-        if (typeof console !== 'undefined' && console.warn) console.warn('[tiktok-assist] GM_addStyle anomaly, using own style element', err);
-    }
-
-    function warnPersist(err) {
-        if (persistErrorLogged) return;
-        persistErrorLogged = true;
-        if (typeof console !== 'undefined' && console.warn) console.warn('[tiktok-assist] volume persistence failed', err);
+    function warn(kind, message, err) {
+        if (warnedKinds.has(kind)) return;
+        warnedKinds.add(kind);
+        if (typeof console !== 'undefined' && console.warn) console.warn(message, err);
     }
 
     function pruneIntended() {
@@ -159,19 +145,19 @@
             video.volume = storedVolume;
         } catch (err) {
             expectedVolume.delete(video);
-            warnVolume(err);
+            warn('volume', '[tiktok-assist] volume setter failed', err);
         }
     }
 
     function writePersist() {
         if (typeof GM_setValue !== 'function') {
-            warnPersist(new Error('GM_setValue unavailable'));
+            warn('persist', '[tiktok-assist] volume persistence failed', new Error('GM_setValue unavailable'));
             return;
         }
         try {
             GM_setValue(KEY_VOLUME, storedVolume);
         } catch (err) {
-            warnPersist(err);
+            warn('persist', '[tiktok-assist] volume persistence failed', err);
         }
     }
 
@@ -184,7 +170,7 @@
 
     function schedulePersist() {
         if (typeof GM_setValue !== 'function') {
-            warnPersist(new Error('GM_setValue unavailable'));
+            warn('persist', '[tiktok-assist] volume persistence failed', new Error('GM_setValue unavailable'));
             return;
         }
         if (persistTimer !== null) clearTimeout(persistTimer);
@@ -369,7 +355,7 @@
             try {
                 node = GM_addStyle(CSS);
             } catch (err) {
-                warnStyle(err);
+                warn('style', '[tiktok-assist] GM_addStyle anomaly, using own style element', err);
             }
         }
         if (node && node.nodeType === 1) {
@@ -377,7 +363,7 @@
             ourStyle = node;
             return node;
         }
-        if (typeof GM_addStyle === 'function') warnStyle(node);
+        if (typeof GM_addStyle === 'function') warn('style', '[tiktok-assist] GM_addStyle anomaly, using own style element', node);
         try {
             var own = document.createElement('style');
             own.id = STYLE_ID;
@@ -387,7 +373,7 @@
             ourStyle = own;
             return own;
         } catch (err) {
-            warnStyle(err);
+            warn('style', '[tiktok-assist] GM_addStyle anomaly, using own style element', err);
             return null;
         }
     }
