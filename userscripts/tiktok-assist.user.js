@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        TikTok Optimizer
 // @namespace   tiktok-assist
-// @version     1.2.5
+// @version     1.2.6
 // @description Volume memory, pause guard, and faster scrolling for TikTok.
 // @match       https://www.tiktok.com/*
 // @grant       GM_getValue
@@ -28,6 +28,15 @@
         '  transition-delay: 0ms !important;',
         '  animation-duration: 80ms !important;',
         '  animation-delay: 0ms !important;',
+        '}',
+        '@media (prefers-reduced-motion: reduce) {',
+        '#column-list-container,',
+        '#column-list-container * {',
+        '  transition-duration: 0ms !important;',
+        '  transition-delay: 0ms !important;',
+        '  animation-duration: 0ms !important;',
+        '  animation-delay: 0ms !important;',
+        '}',
         '}'
     ].join('\n');
 
