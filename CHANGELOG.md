@@ -22,6 +22,26 @@ Versions are per script.
 - Supersedes the abandoned `ytm-optimize` (removed 2026-12-08), whose animation-only approach showed no speed gain beyond the press effect.
 Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-multi-copy) were unpublished intermediate bumps folded into 1.2.4, 1.1.1, and 1.2.1 respectively.
 
+## [kick-optimizer 1.2.6] - 2026-12-20
+
+### Fixed
+
+- Saving a position no longer overwrites a stored position whose restore has not landed yet (until playback reaches it or the viewer seeks), so an ignored seek cannot replace the saved time with the opening seconds.
+- Restore retries now fall back to the video element when the player instance's `seekTo` returns without moving playback, instead of treating a silent no-op as success.
+- Cached player instances are dropped on video reset and trusted only within the same reset generation, so a replaced player can no longer falsely verify quality from the previous instance.
+- Highest-quality mode re-verifies against the player instance on each enforcement pass instead of trusting an earlier verification forever, and an in-flight instance quality change no longer blocks the player and menu fallbacks.
+- Locating the player instance in the React tree now tracks visited objects at enqueue time with a head-index queue, bounding the scan instead of queueing duplicate references.
+
+## [kick-optimizer 1.2.5] - 2026-12-19
+
+### Fixed
+
+- URL polling now handles navigation before enforcing media settings, so a reused player element is never seeked to the previous video's saved position or saved under the previous video's id.
+- Clicks outside a settings menu no longer save a quality preference (chat text such as "1080p" could overwrite the stored quality); real menu clicks still save.
+- Position memory merges with the stored map on write and refreshes on video init, so two tabs no longer overwrite each other's saved positions.
+- The script's own volume/mute enforcement echoes (including events delivered after a reset, duplicate volumechange events, and events while the mouse is held) no longer latch highest-volume off as a user preference.
+- The 500 ms URL poll now attempts quality enforcement at most every 3 seconds instead of every poll, so it no longer repeatedly toggles the settings menu while the player loads.
+
 ## [kick-optimizer 1.2.4] - 2026-12-16
 
 ### Fixed

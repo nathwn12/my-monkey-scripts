@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Kick Optimizer
 // @namespace   kick-optimizer
-// @version     1.2.4
+// @version     1.2.6
 // @description Position memory for recorded Kick videos, plus highest quality and volume, mute, and speed memory for live and recorded videos, with instant animations.
 // @match       *://kick.com/*
 // @grant       GM_getValue
@@ -95,7 +95,7 @@
     function getInfo(video) {
         var info = infos.get(video);
         if (!info) {
-            info = { time: Date.now(), readyAt: null, menuOpenAt: null, userSet: false, userSetVolume: false, userSetRate: false, guardVolumeCount: 0, guardVolumeValue: null, guardRateCount: 0, guardRateValue: null, seekedUuid: null, landedUuid: null, restoreTarget: null, restoreAt: null, gen: 0, timers: [], restoreTimers: [], mediaTimers: [], qualityTimers: [], restoredUuid: null, qualityAppliedFor: null, qualityVerified: false, qualityClicks: 0, restoreAttempts: 0 };
+            info = { time: Date.now(), readyAt: null, menuOpenAt: null, userSet: false, userSetVolume: false, userSetRate: false, guardVolumeCount: 0, guardVolumeValue: null, guardRateCount: 0, guardRateValue: null, seekedUuid: null, landedUuid: null, restoreTarget: null, restoreAt: null, gen: 0, timers: [], restoreTimers: [], mediaTimers: [], qualityTimers: [], restoredUuid: null, qualityAppliedFor: null, qualityVerified: false, qualityClicks: 0, restoreAttempts: 0, qualityPollAt: 0 };
             infos.set(video, info);
         }
         if (!info.timers) info.timers = [];
@@ -148,7 +148,23 @@
 
     function writePositions() {
         prunePositions();
+        try {
+            var stored = loadValue(KEY_POSITIONS, null);
+            if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+                var storedKeys = Object.keys(stored);
+                for (var i = 0; i < storedKeys.length; i++) {
+                    if (!Object.prototype.hasOwnProperty.call(positions, storedKeys[i]) && isFiniteNumber(stored[storedKeys[i]])) positions[storedKeys[i]] = stored[storedKeys[i]];
+                }
+                prunePositions();
+            }
+        } catch (err) {
+        }
         storeValue(KEY_POSITIONS, positions);
+    }
+
+    function refreshPositions() {
+        var stored = loadValue(KEY_POSITIONS, null);
+        if (stored && typeof stored === 'object' && !Array.isArray(stored)) positions = stored;
     }
 
     function schedulePositionsPersist() {
@@ -198,6 +214,7 @@
                 }
                 return;
             }
+            if (Object.prototype.hasOwnProperty.call(positions, uuid) && getInfo(video).landedUuid !== uuid && getInfo(video).seekedUuid !== uuid) return;
             delete positions[uuid];
             positions[uuid] = time;
             lastSaveAt = now;
@@ -253,9 +270,9 @@
             if (inst && typeof inst.seekTo === 'function') {
                 try {
                     inst.seekTo(target);
-                    seeked = true;
                 } catch (err) {
                 }
+                seeked = isFiniteNumber(video.currentTime) && Math.abs(video.currentTime - target) <= 1.5;
             }
             if (!seeked) video.currentTime = target;
             return true;
@@ -351,7 +368,7 @@
         } catch (err) {
         }
         if (cachedEntry && cachedEntry.inst) {
-            if (isPlayerInstance(cachedEntry.inst) && Date.now() - (cachedEntry.at || 0) < 30000) return cachedEntry.inst;
+            if (isPlayerInstance(cachedEntry.inst) && cachedEntry.gen === getInfo(video).gen && Date.now() - (cachedEntry.at || 0) < 30000) return cachedEntry.inst;
             try {
                 playerInstances.delete(video);
             } catch (err) {
@@ -365,7 +382,7 @@
         if (missAt && Date.now() - missAt < 5000) return null;
         var inst = locatePlayerInstance(video);
         try {
-            if (inst) playerInstances.set(video, { inst: inst, at: Date.now() });
+            if (inst) playerInstances.set(video, { inst: inst, at: Date.now(), gen: getInfo(video).gen });
             else playerMissAt.set(video, Date.now());
         } catch (err) {
         }
@@ -423,14 +440,18 @@
             }
             var seen = new Set();
             var queue = [];
-            for (var ri2 = 0; ri2 < roots.length; ri2++) queue.push({ v: roots[ri2], d: 0 });
+            var queueHead = 0;
+            for (var ri2 = 0; ri2 < roots.length; ri2++) {
+                var rootValue = roots[ri2];
+                if (rootValue && (typeof rootValue === 'object' || typeof rootValue === 'function') && !seen.has(rootValue)) {
+                    seen.add(rootValue);
+                    queue.push({ v: rootValue, d: 0 });
+                }
+            }
             var scanned = 0;
-            while (queue.length && scanned < 4000) {
-                var cur = queue.shift();
+            while (queueHead < queue.length && scanned < 4000) {
+                var cur = queue[queueHead++];
                 var obj = cur.v;
-                if (!obj || (typeof obj !== 'object' && typeof obj !== 'function')) continue;
-                if (seen.has(obj)) continue;
-                seen.add(obj);
                 scanned++;
                 if (isPlayerInstance(obj)) return obj;
                 if (cur.d < 6) {
@@ -448,7 +469,10 @@
                         } catch (err) {
                             continue;
                         }
-                        if (cv && (typeof cv === 'object' || typeof cv === 'function')) queue.push({ v: cv, d: cur.d + 1 });
+                        if (cv && (typeof cv === 'object' || typeof cv === 'function') && !seen.has(cv)) {
+                            seen.add(cv);
+                            queue.push({ v: cv, d: cur.d + 1 });
+                        }
                     }
                 }
             }
@@ -598,7 +622,7 @@
         if (!expected) return false;
         if (expected.gen !== info.gen) {
             map.delete(video);
-            return false;
+            return true;
         }
         if (Date.now() - expected.time > 2500) {
             map.delete(video);
@@ -1062,7 +1086,12 @@
         var highestMode = effective === 'highest';
         if (info.qualityAppliedFor === key) {
             if (highestMode) {
-                if (info.qualityVerified) return true;
+                if (info.qualityVerified) {
+                    var verifyResult = tryInstanceQuality(video);
+                    if (verifyResult === true || verifyResult === 'pending') return true;
+                    if (!findPlayerInstance(video)) return true;
+                    info.qualityVerified = false;
+                }
                 info.qualityAppliedFor = null;
                 info.qualityAttemptedFor = null;
             } else {
@@ -1089,7 +1118,6 @@
             info.qualityVerified = true;
             return true;
         }
-        if (instanceResult === 'pending') return false;
         if (tryPlayerQuality(video)) {
             info.qualityAppliedFor = key;
             info.qualityVerified = true;
@@ -1215,6 +1243,8 @@
         if (info.mediaTimers) info.mediaTimers = [];
         if (info.qualityTimers) info.qualityTimers = [];
         info.gen = (info.gen || 0) + 1;
+        playerInstances.delete(video);
+        playerMissAt.delete(video);
         info.seekedUuid = null;
         info.landedUuid = null;
         info.qualityAttemptedFor = null;
@@ -1227,6 +1257,7 @@
         info.qualityAppliedFor = null;
         info.qualityVerified = false;
         info.qualityClicks = 0;
+        info.qualityPollAt = 0;
         info.restoreAttempts = 0;
         info.instancePendingFor = null;
         info.instancePendingAt = 0;
@@ -1257,6 +1288,7 @@
             resetVideo(video);
             info = getInfo(video);
         }
+        refreshPositions();
         seedKickQuality();
         applyMediaSettings(video);
         reinforceMediaSettings(video);
@@ -1401,10 +1433,8 @@
                 return;
             }
             if (consumeExpected(expectedMuted, video, video.muted, info)) {
-                if (!gestureActive) {
-                    if (highestVolume && !info.userSetVolume) applyVolumeAndMute(video);
-                    return;
-                }
+                if (!gestureActive && highestVolume && !info.userSetVolume) applyVolumeAndMute(video);
+                return;
             }
             var bootAnchor = Math.max(info.time, info.readyAt || 0);
             var inBoot = Date.now() - bootAnchor < 2500;
@@ -1417,6 +1447,9 @@
                 applyVolumeAndMute(video);
                 return;
             }
+            var echoVolume = highestVolume ? 1 : storedVolume;
+            var echoMuted = highestVolume ? false : storedMuted;
+            if ((echoVolume !== null || echoMuted !== null) && (echoVolume === null || video.volume === echoVolume) && (echoMuted === null || video.muted === echoMuted)) return;
             info.userSet = true;
             info.userSetVolume = true;
             highestVolume = false;
@@ -1507,7 +1540,14 @@
         } catch (err) {
             inMenu = false;
         }
-        if (!inMenu && !/\b(2160|1440|1080|720|480|360|240|144)p\d{0,3}\b/i.test(label) && !/^auto\b/i.test(label)) return;
+        var role = '';
+        try {
+            role = String(el.getAttribute ? (el.getAttribute('role') || '') : '').toLowerCase();
+        } catch (err) {
+        }
+        var menuishRole = role === 'menuitem' || role === 'menuitemradio' || role === 'option' || role === 'radio';
+        var exactLabel = /^(auto\b|source\b|\d{3,4}p\d{0,3}\b)/i.test(label);
+        if (!inMenu && !(menuishRole && exactLabel)) return;
         var internalBeforeClick = internalQualityHeight();
         saveQuality(label);
         if (currentVideo) {
@@ -1603,12 +1643,28 @@
     function pollUrl() {
         spyInternalQuality();
         try {
+            var urlUuid = currentUuidFromUrl();
+            if (urlUuid !== currentUuid) {
+                if (currentUuid) flushCurrent(true);
+                if (currentVideo) resetVideo(currentVideo);
+                currentUuid = null;
+                currentVideo = null;
+                scheduleScan();
+                return;
+            }
             var watchVideo = (currentVideo && currentVideo.isConnected !== false) ? currentVideo : pickVideo();
             if (watchVideo && watchVideo !== currentVideo && pickVideo() === watchVideo) {
                 if (currentUuid) initVideo(watchVideo, currentUuid);
                 else if (isMainPlayer(watchVideo)) initLiveMedia(watchVideo);
             }
-            if (watchVideo && effectiveQuality()) tryApplyQuality(watchVideo);
+            if (watchVideo && effectiveQuality()) {
+                var qualityInfo = getInfo(watchVideo);
+                var qualityNow = Date.now();
+                if (!qualityInfo.qualityPollAt || qualityNow - qualityInfo.qualityPollAt >= 3000) {
+                    qualityInfo.qualityPollAt = qualityNow;
+                    tryApplyQuality(watchVideo);
+                }
+            }
             if (watchVideo && !gestureActive) applyMediaSettings(watchVideo);
             if (currentUuid && watchVideo && watchVideo === currentVideo) {
                 if (isFiniteNumber(positions[currentUuid]) && getInfo(watchVideo).landedUuid !== currentUuid) tryRestore(watchVideo, currentUuid);
@@ -1616,14 +1672,7 @@
             }
         } catch (err) {
         }
-        var uuid = currentUuidFromUrl();
-        if (uuid !== currentUuid) {
-            if (currentUuid) flushCurrent(true);
-            if (currentVideo) resetVideo(currentVideo);
-            currentUuid = null;
-            currentVideo = null;
-            scheduleScan();
-        }
+
     }
 
     function clearMemory() {
