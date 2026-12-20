@@ -22,6 +22,16 @@ Versions are per script.
 - Supersedes the abandoned `ytm-optimize` (removed 2026-12-08), whose animation-only approach showed no speed gain beyond the press effect.
 Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-multi-copy) were unpublished intermediate bumps folded into 1.2.4, 1.1.1, and 1.2.1 respectively.
 
+## [kick-optimizer 1.2.5] - 2026-12-19
+
+### Fixed
+
+- URL polling now handles navigation before enforcing media settings, so a reused player element is never seeked to the previous video's saved position or saved under the previous video's id.
+- Clicks outside a settings menu no longer save a quality preference (chat text such as "1080p" could overwrite the stored quality); real menu clicks still save.
+- Position memory merges with the stored map on write and refreshes on video init, so two tabs no longer overwrite each other's saved positions.
+- The script's own volume/mute enforcement echoes (including events delivered after a reset, duplicate volumechange events, and events while the mouse is held) no longer latch highest-volume off as a user preference.
+- The 500 ms URL poll now attempts quality enforcement at most every 3 seconds instead of every poll, so it no longer repeatedly toggles the settings menu while the player loads.
+
 ## [kick-optimizer 1.2.4] - 2026-12-16
 
 ### Fixed
