@@ -53,6 +53,12 @@ Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-mult
 
 - Fast-animation style injection now retries until a document host exists instead of silently no-opping when it runs before `document.head` or `document.documentElement` is available.
 
+## [tiktok-assist 1.2.6] - 2026-12-19
+
+### Fixed
+
+- Honors `prefers-reduced-motion`: when the user prefers reduced motion, the forced 80 ms transition and animation durations on `#column-list-container` now drop to 0 ms instead of overriding the user's setting with the 80 ms fast-scroll squash.
+
 ## [tiktok-assist 1.2.5] - 2026-12-15
 
 ### Changed
