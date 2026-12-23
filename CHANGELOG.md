@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Versions are per script.
 
+## [ytm-optimizer 1.0.3] - 2026-12-23
+
+### Fixed
+
+- The continuation token is now kept until its prefetch succeeds. A failed prefetch no longer loses the token, so the next scroll check retries the same continuation instead of waiting for a future response to capture a new one.
+
 ## [ytm-optimizer 1.0.1] - 2026-12-15
 
 ### Fixed
@@ -21,6 +27,12 @@ Versions are per script.
 - Initial release: `userscripts/ytm-optimizer.user.js`, a Tampermonkey script for music.youtube.com with an in-memory youtubei API cache (browse, next, search, suggestions) with in-flight dedupe, hover/focus preload for playlists and albums, one-ahead continuation preload, instant animations, player volume/mute/rate memory, and image hints.
 - Supersedes the abandoned `ytm-optimize` (removed 2026-12-08), whose animation-only approach showed no speed gain beyond the press effect.
 Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-multi-copy) were unpublished intermediate bumps folded into 1.2.4, 1.1.1, and 1.2.1 respectively.
+
+## [kick-optimizer 1.2.8] - 2026-12-23
+
+### Fixed
+
+- Resetting all Kick Optimizer memory now asks for confirmation first. Cancelling the prompt leaves every stored key untouched.
 
 ## [kick-optimizer 1.2.6] - 2026-12-20
 
@@ -72,6 +84,12 @@ Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-mult
 ### Changed
 
 - Fast-animation style injection now retries until a document host exists instead of silently no-opping when it runs before `document.head` or `document.documentElement` is available.
+
+## [tiktok-assist 1.2.8] - 2026-12-23
+
+### Fixed
+
+- The style-retry flag now resets when a retry run completes, on success and at the 100-try cap, so a later style check can schedule a fresh retry instead of hitting a permanent already-scheduled block.
 
 ## [tiktok-assist 1.2.6] - 2026-12-19
 
@@ -146,6 +164,12 @@ Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-mult
 - Remembers video volume across visits and blocks the pause that TikTok triggers on tab switch.
 - Adds an auto-advance button, faster scroll transitions, and a reversible master off control.
 
+## [npm-download-stats 1.1.3] - 2026-12-23
+
+### Fixed
+
+- Cloned download panels no longer carry button semantics from the weekly block: role, tabindex, aria-expanded, and aria-haspopup are stripped from the clone root and its descendants, and the count element is a polite live region so screen readers announce loaded counts.
+
 ## [npm-download-stats 1.1.1] - 2026-12-11
 
 ### Changed
@@ -184,6 +208,12 @@ Versions 1.2.3 (tiktok-assist), 1.1.0 (npm-download-stats), and 1.2.0 (nyaa-mult
 
 - Initial release: `userscripts/ytm-optimize.user.js`, a Tampermonkey script that adds a press state to YouTube Music cards.
 - One `GM_addStyle` call sets card opacity to 0.82 on `:active` and `:focus-visible`. Cards fade over 120 ms. Reduced-motion users get no transition.
+
+## [nyaa-multi-copy 1.2.3] - 2026-12-23
+
+### Fixed
+
+- The copy button and both checkboxes now get a 24px minimum target size inline at creation, so the injected controls stay usable touch targets without class changes.
 
 ## [nyaa-multi-copy 1.2.1] - 2026-12-11
 

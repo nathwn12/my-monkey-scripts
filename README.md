@@ -40,11 +40,11 @@ NPM Stats adds last-month and all-time download counts to npm package pages.
 
 | Script | What it does | Version | Install |
 | --- | --- | --- | --- |
-| Nyaa Multi-Copy | Acts only on pages containing torrent-list tables / magnet-bearing rows. Adds a checkbox to those rows and copies the selected magnet links to the clipboard. | 1.2.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
-| TikTok Optimizer | Volume memory, pause guard, and faster scrolling for TikTok on www.tiktok.com pages. | 1.2.6 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/tiktok-assist.user.js) |
-| Kick Optimizer | Position memory for recorded Kick videos, plus highest quality and volume, mute, and speed memory for live and recorded videos on kick.com, with instant animations. | 1.2.6 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/kick-optimizer.user.js) |
-| YouTube Music Optimizer | API response cache and hover preload for playlists and albums, player volume, mute, and rate memory, and image hints on music.youtube.com pages. | 1.0.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/ytm-optimizer.user.js) |
-| NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.1.1 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
+| Nyaa Multi-Copy | Acts only on pages containing torrent-list tables / magnet-bearing rows. Adds a checkbox to those rows and copies the selected magnet links to the clipboard. | 1.2.3 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/nyaa-multi-copy.user.js) |
+| TikTok Optimizer | Volume memory, pause guard, and faster scrolling for TikTok on www.tiktok.com pages. | 1.2.8 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/tiktok-assist.user.js) |
+| Kick Optimizer | Position memory for recorded Kick videos, plus highest quality and volume, mute, and speed memory for live and recorded videos on kick.com, with instant animations. | 1.2.8 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/kick-optimizer.user.js) |
+| YouTube Music Optimizer | API response cache and hover preload for playlists and albums, player volume, mute, and rate memory, and image hints on music.youtube.com pages. | 1.0.3 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/ytm-optimizer.user.js) |
+| NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.1.3 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
 
 ## Update behavior
 
@@ -74,6 +74,7 @@ Tampermonkey update checks contact GitHub raw file URLs on the manager schedule.
 ## Repository layout
 
 - `userscripts/` holds one file per script.
+- `tests/` holds the dev-only stub harness (not shipped in userscripts).
 - Each file is a self-contained userscript.
 - The repository has no package manager.
 
@@ -90,6 +91,18 @@ Findings print to the output and do not fail the command.
 Strict mode is earned by a clean report, per repository policy.
 A claim without a command is unverified.
 Report the command and its exit beside every result.
+
+### Tests
+
+Run the stub harness tests from the repository root.
+
+```sh
+node --test
+```
+
+The harness is zero-dependency and dev-only, like `docs-check.mjs`.
+It lives under `tests/` and covers parse, init, idle, flood, metadata, storage, and regression checks.
+Shipped scripts keep the promise above: no build step and no dependencies.
 See [AGENTS.md](AGENTS.md) for the full policy.
 
 ## Links

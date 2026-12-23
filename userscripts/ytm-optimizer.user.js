@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        YouTube Music Optimizer
 // @namespace   ytm-optimizer
-// @version     1.0.1
+// @version     1.0.3
 // @description Faster YouTube Music: API cache and preload for playlists, player memory, and lighter images.
 // @match       *://music.youtube.com/*
 // @grant       GM_getValue
@@ -14,56 +14,31 @@
 // ==/UserScript==
 
 /*
- * ytm-optimizer 1.0.1 - definition map (spec)
- *
+ * ytm-optimizer 1.0.3 - definition map (spec)
  * Goal: open and scroll YouTube Music faster on music.youtube.com.
- *
- * Layers, all on with sane baked-in defaults and no settings UI,
- * each fail-open (any failure falls back to the untouched page):
- *  1. API cache. Page-context fetch wrapper caches youtubei browse,
- *     next, search, and suggestion responses by exact request, dedupes
- *     identical in-flight requests, and serves repeats with no network.
- *     XHR responses are observed into the same cache, never faked.
+ * Layers (all on, baked-in defaults, no settings UI, each fail-open):
+ *  1. API cache: page fetch wrapper caches youtubei browse/next/
+ *     search/suggestions by exact request, dedupes in-flight repeats,
+ *     serves hits offline; XHR observed into same cache, never faked.
  *     TTLs: browse/next 90s, search 60s, suggestions 30s.
- *  2. Preload. Hover/focus intent on a playlist, album, channel, or
- *     watch link prefetches its browse/next response into the cache.
- *     Near the bottom of a list, one continuation page is prefetched.
- *  3. Lighter rendering. document-start CSS skips offscreen shelf
- *     layout and paint with content-visibility, and cuts player-bar
- *     blur/shadow. (1.0.0 also squashed every transition and
- *     animation under ytmusic-app; measured on Playwright 2026-12-15
- *     at roughly 6x clean long-task time, so 1.0.1 removes it.)
- *  4. Player memory. Volume, mute, and playback rate are learned from
- *     the player API and re-applied after track changes.
- *  5. Image hints. decoding=async everywhere; lazy loading and low
- *     fetch priority for images below the fold.
- *
- * Proven live on 2026-12-15 (headless logged-out session):
- *  - POST /youtubei/v1/browse {context, browseId} -> 200, shelf data.
- *  - POST /youtubei/v1/next {context, videoId, playlistId} -> 200,
- *    playlistPanelVideoRenderer present.
- *  - POST /youtubei/v1/browse {context, continuation} -> 200.
- *  - Context and API key come from window.ytcfg.data_ (INNERTUBE_CONTEXT,
- *    INNERTUBE_API_KEY). When a SAPISID cookie is readable, prefetch adds
- *    "Authorization: SAPISIDHASH <ts>_<sha1(ts SP sapisid SP origin)>".
- *    Without it, only public ids (OLAK, MPRE, UC, FE, RD) may be served
- *    from a prefetch; other prefetches only warm the connection.
- *
- * Rejected, with reason:
- *  - Animation-only CSS as the whole script: the abandoned ytm-optimize
- *    A/B (2026-12-08) found no speed gain beyond the press effect.
- *  - Thumbnail URL downgrades: live responses already ship DPR-sized
- *    variants (w60/w120, s192/s576); rewriting would soften images.
- *  - Blocking page scripts: breaks the Polymer app shell.
- *  - Serving a prefetched response to a request whose body differs
- *    (continuation or params present): only exact-body, salient-id,
- *    and exact-token matches are served.
+ *  2. Preload: hover/focus intent prefetches browse/next; near the
+ *     bottom of a list, one continuation page is prefetched.
+ *  3. Lighter CSS: content-visibility skips offscreen shelf layout/
+ *     paint; player-bar blur/shadow cut. Animation CSS cut in 1.0.1.
+ *  4. Player memory: volume/mute/rate learned, re-applied per track
+ *     (video events + slow poll). 5. Images: decoding=async, lazy and
+ *     low fetch priority below the fold.
+ * Serving: exact-body, salient-id, exact-token matches only; a
+ * differing-body request (continuation/params) is never served cache.
+ * Auth: ytcfg.data_ context+key; SAPISIDHASH with SAPISID cookie, else
+ * only public ids (OLAK, MPRE, UC, FE, RD) served from prefetch.
+ * Rejected: animation-only CSS, thumbnail downgrades, script blocking.
  */
 
 (function () {
     'use strict';
 
-    var VERSION = '1.0.1';
+    var VERSION = '1.0.3';
     var STORE_PREFIX = 'ytm-optimizer.';
     var PAGE_HANDLE = '__ytmOptimizer';
     var OWN_ORIGIN = 'https://music.youtube.com';
@@ -105,23 +80,21 @@
     function nowMs() { return Date.now(); }
     function isFiniteNumber(value) { return typeof value === 'number' && isFinite(value); }
 
-    // ---------- styles (document-start, toggleable) ----------
+    // styles (document-start, toggleable)
 
     var BASE_STYLE_ID = 'ytm-optimizer-base-style';
 
-    var BASE_CSS = [
-        'ytmusic-carousel-shelf-renderer,',
-        'ytmusic-shelf-renderer,',
-        'ytmusic-item-section-renderer {',
-        '  content-visibility: auto;',
-        '  contain-intrinsic-size: auto 320px;',
-        '}',
-        'ytmusic-player-bar {',
-        '  backdrop-filter: none !important;',
-        '  -webkit-backdrop-filter: none !important;',
-        '  box-shadow: none !important;',
-        '}'
-    ].join('\n');
+    var BASE_CSS = `ytmusic-carousel-shelf-renderer,
+ytmusic-shelf-renderer,
+ytmusic-item-section-renderer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+ytmusic-player-bar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}`;
 
     function upsertStyle(id, css) {
         var doc = document;
@@ -154,7 +127,7 @@
     }
     applyStyles();
 
-    // ---------- page-context API cache, prefetch, continuation ----------
+    // page-context API cache, prefetch, continuation
 
     var PAGE_CACHE_TTL = {
         browse: 90000,
@@ -290,6 +263,17 @@
             }, 0);
         }
 
+        function salientKeyFor(ep, bodyObj) {
+            if (!bodyObj) return null;
+            if (ep === 'browse' && typeof bodyObj.browseId === 'string' && !bodyObj.continuation && !bodyObj.params) {
+                return 'browse:' + bodyObj.browseId;
+            }
+            if (ep === 'next' && typeof bodyObj.videoId === 'string' && typeof bodyObj.playlistId === 'string' && !bodyObj.continuation) {
+                return 'next:' + bodyObj.videoId + ':' + bodyObj.playlistId;
+            }
+            return null;
+        }
+
         function storeResponse(ep, urlText, method, bodyText, text, contentType, status, flags) {
             if (status !== 200 || typeof text !== 'string' || text.length === 0 || text.length > PAGE_CACHE_MAX_TEXT) return;
             var entry = {
@@ -306,15 +290,13 @@
             var bodyObj = parseBodyObject(bodyText);
             if (flags && flags.salientKey) entry.salientKey = flags.salientKey;
             if (flags && flags.continuationToken) entry.continuationToken = flags.continuationToken;
-            if (!entry.salientKey && bodyObj) {
-                if (ep === 'browse' && typeof bodyObj.browseId === 'string' && !bodyObj.continuation && !bodyObj.params) {
-                    entry.salientKey = 'browse:' + bodyObj.browseId;
-                } else if (ep === 'next' && typeof bodyObj.videoId === 'string' && typeof bodyObj.playlistId === 'string' && !bodyObj.continuation) {
-                    entry.salientKey = 'next:' + bodyObj.videoId + ':' + bodyObj.playlistId;
-                }
-            }
+            if (!entry.salientKey && bodyObj) entry.salientKey = salientKeyFor(ep, bodyObj);
             remember(entry);
             if (ep === 'browse' || ep === 'next') scheduleContinuationCapture(ep, text);
+        }
+
+        function emptyStored(status) {
+            return { text: '', contentType: 'application/json', status: status, expires: 0 };
         }
 
         function synthesizeResponse(entry) {
@@ -323,16 +305,14 @@
             return new win.Response(entry.text, { status: entry.status, headers: headers });
         }
 
-        var origXhrOpen = null;
-        var origXhrSend = null;
         var xhrMeta = (win.XMLHttpRequest && win.WeakMap) ? new win.WeakMap() : null;
 
         function installXhrObserve() {
             try {
                 if (!win.XMLHttpRequest || !win.XMLHttpRequest.prototype || xhrMeta === null) return;
                 if (win.XMLHttpRequest.prototype.__ytmOptimizerObserved) return;
-                origXhrOpen = win.XMLHttpRequest.prototype.open;
-                origXhrSend = win.XMLHttpRequest.prototype.send;
+                var origXhrOpen = win.XMLHttpRequest.prototype.open;
+                var origXhrSend = win.XMLHttpRequest.prototype.send;
                 win.XMLHttpRequest.prototype.open = function (method, url) {
                     try { xhrMeta.set(this, { method: String(method || 'GET').toUpperCase(), url: String(url || '') }); } catch (err) {}
                     return origXhrOpen.apply(this, arguments);
@@ -412,9 +392,7 @@
                     }
                 }
                 if (bodyObj && !bodyObj.continuation && !bodyObj.params) {
-                    var salientKey = null;
-                    if (ep === 'browse' && typeof bodyObj.browseId === 'string') salientKey = 'browse:' + bodyObj.browseId;
-                    else if (ep === 'next' && typeof bodyObj.videoId === 'string' && typeof bodyObj.playlistId === 'string') salientKey = 'next:' + bodyObj.videoId + ':' + bodyObj.playlistId;
+                    var salientKey = salientKeyFor(ep, bodyObj);
                     if (salientKey) {
                         var salientHit = freshEntry(bySalient, salientKey);
                         if (salientHit && salientHit.prefetched && (salientHit.authSent || isPublicId(String(bodyObj.browseId || bodyObj.playlistId || '')))) {
@@ -436,7 +414,7 @@
                     var copy = null;
                     try { copy = response.clone(); } catch (err) { copy = null; }
                     if (!copy) {
-                        return { stored: { text: '', contentType: 'application/json', status: response.status, expires: 0 }, response: response };
+                        return { stored: emptyStored(response.status), response: response };
                     }
                     return copy.text().then(function (text) {
                         var contentType = '';
@@ -450,7 +428,7 @@
                         storeResponse(ep, parts.urlText, parts.method, parts.bodyText, text, contentType, response.status, null);
                         return { stored: stored, response: response };
                     }).catch(function () {
-                        return { stored: { text: '', contentType: 'application/json', status: response.status, expires: 0 }, response: response };
+                        return { stored: emptyStored(response.status), response: response };
                     });
                 });
                 inflight.set(key, shared);
@@ -486,12 +464,9 @@
             if (!subtle || !win.TextEncoder) return Promise.resolve(null);
             var bytes = new win.TextEncoder().encode(raw);
             return subtle.digest('SHA-1', bytes).then(function (digest) {
-                var view = new Uint8Array(digest);
-                var hex = '';
-                for (var i = 0; i < view.length; i++) {
-                    var part = view[i].toString(16);
-                    hex += (part.length === 1 ? '0' : '') + part;
-                }
+                var hex = Array.from(new Uint8Array(digest)).map(function (b) {
+                    return (b < 16 ? '0' : '') + b.toString(16);
+                }).join('');
                 return 'SAPISIDHASH ' + ts + '_' + hex;
             }).catch(function () { return null; });
         }
@@ -559,36 +534,23 @@
                 return {
                     ep: 'next',
                     fields: { videoId: video, playlistId: list },
-                    salientKey: 'next:' + video + ':' + list,
-                    publicId: list
+                    salientKey: 'next:' + video + ':' + list
                 };
             }
             if (path === '/playlist' && list) {
                 return {
                     ep: 'browse',
                     fields: { browseId: list },
-                    salientKey: 'browse:' + list,
-                    publicId: list
+                    salientKey: 'browse:' + list
                 };
             }
-            var channelMatch = path.match(/^\/channel\/([^/]+)/);
-            if (channelMatch) {
-                var channelId = channelMatch[1];
-                return {
-                    ep: 'browse',
-                    fields: { browseId: channelId },
-                    salientKey: 'browse:' + channelId,
-                    publicId: channelId
-                };
-            }
-            var browseMatch = path.match(/^\/browse\/([^/]+)/);
-            if (browseMatch) {
-                var browseId = decodeURIComponent(browseMatch[1]);
+            var idMatch = path.match(/^\/(?:channel|browse)\/([^/]+)/);
+            if (idMatch) {
+                var browseId = decodeURIComponent(idMatch[1]);
                 return {
                     ep: 'browse',
                     fields: { browseId: browseId },
-                    salientKey: 'browse:' + browseId,
-                    publicId: browseId
+                    salientKey: 'browse:' + browseId
                 };
             }
             return null;
@@ -607,10 +569,12 @@
         function prefetchContinuation() {
             if (!pendingContinuation || !pendingContinuation.token) return Promise.resolve(false);
             var pending = pendingContinuation;
-            pendingContinuation = null;
             if (freshEntry(byContinuation, pending.token)) return Promise.resolve(false);
             stats.continuationPrefetches++;
-            return issuePrefetch(pending.ep, { continuation: pending.token }, { continuationToken: pending.token });
+            return issuePrefetch(pending.ep, { continuation: pending.token }, { continuationToken: pending.token }).then(function (ok) {
+                if (ok && pendingContinuation === pending) pendingContinuation = null;
+                return ok;
+            });
         }
 
         function clearCache() {
@@ -650,7 +614,7 @@
 
     var pageApi = installPagePatch();
 
-    // ---------- hover/focus intent prefetch (sandbox listeners) ----------
+    // hover/focus intent prefetch (sandbox listeners)
 
     var intentTimer = null;
     var intentHref = null;
@@ -712,7 +676,7 @@
         }, { passive: true });
     } catch (err) {}
 
-    // ---------- near-bottom continuation prefetch ----------
+    // near-bottom continuation prefetch
 
     var scrollThrottleAt = 0;
 
@@ -730,7 +694,7 @@
         scrollThrottleAt = t;
         var candidates = [];
         try {
-            if (document.scrollingElement) candidates.push(document.scrollingElement);
+            candidates.push(document.scrollingElement);
             var browse = document.querySelector('ytmusic-browse-response');
             if (browse) {
                 candidates.push(browse);
@@ -751,7 +715,7 @@
         document.addEventListener('scroll', checkContinuationScroll, { passive: true, capture: true });
     } catch (err) {}
 
-    // ---------- image hints ----------
+    // image hints
 
     var imgObserver = null;
     var imgScanQueued = false;
@@ -776,20 +740,31 @@
         if (root.tagName === 'IMG') hintImage(root);
         var count = 0;
         try {
-            var imgs = root.querySelectorAll('img');
-            for (var i = 0; i < imgs.length && count < 300; i++) {
-                hintImage(imgs[i]);
-                count++;
-            }
             var all = root.querySelectorAll('*');
+            for (var i = 0; i < all.length && count < 300; i++) {
+                if (all[i].tagName === 'IMG') {
+                    hintImage(all[i]);
+                    count++;
+                }
+            }
             for (var j = 0; j < all.length && count < 600; j++) {
-                var el = all[j];
-                if (el.shadowRoot) {
-                    hintWalk(el.shadowRoot);
+                if (all[j].shadowRoot) {
+                    hintWalk(all[j].shadowRoot);
                     count += 50;
                 }
             }
         } catch (err) {}
+    }
+
+    function nodeMayHaveImages(node) {
+        try {
+            if (node.tagName === 'IMG' || node.tagName === 'YT-IMAGE' || node.shadowRoot) return true;
+            if (!node.childNodes || node.childNodes.length === 0) return false;
+            if (node.querySelector('img, yt-image')) return true;
+            var all = node.querySelectorAll('*');
+            for (var i = 0; i < all.length; i++) if (all[i].shadowRoot) return true;
+        } catch (err) {}
+        return false;
     }
 
     function queueImgScan(root) {
@@ -814,7 +789,7 @@
                     var added = mutations[i].addedNodes;
                     for (var j = 0; j < added.length; j++) {
                         var node = added[j];
-                        if (node && node.nodeType === 1) queueImgScan(node);
+                        if (node && node.nodeType === 1 && nodeMayHaveImages(node)) queueImgScan(node);
                     }
                 }
             });
@@ -829,7 +804,7 @@
         }
     } catch (err) {}
 
-    // ---------- player memory (volume, mute, rate) ----------
+    // player memory (volume, mute, rate)
 
     var KEY_VOLUME = 'volume';
     var KEY_MUTED = 'muted';
@@ -843,7 +818,8 @@
     if (!(typeof storedRate === 'number' && storedRate > 0 && storedRate <= 4)) storedRate = null;
 
     var playerApiEl = null;
-    var playerVideo = null;
+    var boundVideo = null;
+    var eventTickTimer = null;
     var lastTrackSrc = null;
     var expectedVolume = null;
     var expectedMuted = null;
@@ -887,13 +863,17 @@
         return null;
     }
 
+    function flushPlayerSave() {
+        if (storedVolume !== null) saveSetting(KEY_VOLUME, storedVolume);
+        if (storedMuted !== null) saveSetting(KEY_MUTED, storedMuted);
+        if (storedRate !== null) saveSetting(KEY_RATE, storedRate);
+    }
+
     function schedulePlayerSave() {
         if (playerSaveTimer !== null) return;
         playerSaveTimer = setTimeout(function () {
             playerSaveTimer = null;
-            if (storedVolume !== null) saveSetting(KEY_VOLUME, storedVolume);
-            if (storedMuted !== null) saveSetting(KEY_MUTED, storedMuted);
-            if (storedRate !== null) saveSetting(KEY_RATE, storedRate);
+            flushPlayerSave();
         }, 250);
     }
 
@@ -901,7 +881,7 @@
         lastAppliedAt = nowMs();
     }
 
-    function applyPlayerMemory(player, forceWindow) {
+    function applyPlayerMemory(player) {
         if (!player) return;
         try {
             if (storedVolume !== null && typeof player.setVolume === 'function' && typeof player.getVolume === 'function') {
@@ -927,7 +907,6 @@
                     markApplied();
                 }
             }
-            void forceWindow;
         } catch (err) {}
     }
 
@@ -976,11 +955,32 @@
         } catch (err) {}
     }
 
+    function scheduleEventTick(delay) {
+        if (eventTickTimer !== null) clearTimeout(eventTickTimer);
+        eventTickTimer = setTimeout(function () {
+            eventTickTimer = null;
+            playerTick();
+        }, delay);
+    }
+
+    function bindVideo(video) {
+        if (!video || video === boundVideo || typeof video.addEventListener !== 'function') return;
+        boundVideo = video;
+        try {
+            ['loadstart', 'loadedmetadata', 'play'].forEach(function (type) {
+                video.addEventListener(type, function () { scheduleEventTick(300); });
+            });
+            ['volumechange', 'ratechange'].forEach(function (type) {
+                video.addEventListener(type, function () { scheduleEventTick(100); });
+            });
+        } catch (err) {}
+    }
+
     function playerTick() {
         var player = findPlayerApi();
         var video = findVideoEl();
-        playerVideo = video;
         if (video) {
+            bindVideo(video);
             var src = video.currentSrc || '';
             if (src && src !== lastTrackSrc) {
                 lastTrackSrc = src;
@@ -992,25 +992,22 @@
         }
         if (!player) return;
         learnPlayerState(player);
-        if (nowMs() < reapplyUntil) applyPlayerMemory(player, true);
+        if (nowMs() < reapplyUntil) applyPlayerMemory(player);
         else if (storedVolume !== null || storedMuted !== null || (storedRate !== null && storedRate !== 1)) {
-            applyPlayerMemory(player, false);
+            applyPlayerMemory(player);
         }
     }
 
-    setInterval(playerTick, 750);
+    // Slow fallback poll (0.25/s); video events above carry track changes.
+    setInterval(playerTick, 4000);
     try {
         document.addEventListener('pagehide', function () {
             if (playerSaveTimer !== null) {
                 clearTimeout(playerSaveTimer);
                 playerSaveTimer = null;
-                if (storedVolume !== null) saveSetting(KEY_VOLUME, storedVolume);
-                if (storedMuted !== null) saveSetting(KEY_MUTED, storedMuted);
-                if (storedRate !== null) saveSetting(KEY_RATE, storedRate);
+                flushPlayerSave();
             }
         });
     } catch (err) {}
 
-    void pageWin;
-    void VERSION;
 })();
