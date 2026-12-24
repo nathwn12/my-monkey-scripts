@@ -5,12 +5,16 @@ on:
     paths:
       - 'userscripts/**'
       - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/ci.yml'
   push:
     branches: [main]
     paths:
       - 'userscripts/**'
       - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/ci.yml'
 
 permissions:
@@ -31,5 +35,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
+      - name: Install tear (property tests)
+        run: npm ci
       - name: Stub-DOM guard tests
         run: node --test

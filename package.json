@@ -1,0 +1,16 @@
+{
+  "name": "my-monkey-scripts",
+  "version": "1.0.0",
+  "description": "A collection of independent Tampermonkey userscripts. Each script lives in one file, uses vanilla JavaScript, and has no build step and no dependencies.",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nathwn12/my-monkey-scripts.git"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@anomaly/tear": "^0.4.0"
+  }
+}
