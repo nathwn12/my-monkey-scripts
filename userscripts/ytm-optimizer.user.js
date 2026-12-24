@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        YouTube Music Optimizer
 // @namespace   ytm-optimizer
-// @version     1.0.3
+// @version     1.0.4
 // @description Faster YouTube Music: API cache and preload for playlists, player memory, and lighter images.
 // @match       *://music.youtube.com/*
 // @grant       GM_getValue
@@ -13,32 +13,10 @@
 // @downloadURL https://raw.githubusercontent.com/nathwn12/my-monkey-scripts/main/userscripts/ytm-optimizer.user.js
 // ==/UserScript==
 
-/*
- * ytm-optimizer 1.0.3 - definition map (spec)
- * Goal: open and scroll YouTube Music faster on music.youtube.com.
- * Layers (all on, baked-in defaults, no settings UI, each fail-open):
- *  1. API cache: page fetch wrapper caches youtubei browse/next/
- *     search/suggestions by exact request, dedupes in-flight repeats,
- *     serves hits offline; XHR observed into same cache, never faked.
- *     TTLs: browse/next 90s, search 60s, suggestions 30s.
- *  2. Preload: hover/focus intent prefetches browse/next; near the
- *     bottom of a list, one continuation page is prefetched.
- *  3. Lighter CSS: content-visibility skips offscreen shelf layout/
- *     paint; player-bar blur/shadow cut. Animation CSS cut in 1.0.1.
- *  4. Player memory: volume/mute/rate learned, re-applied per track
- *     (video events + slow poll). 5. Images: decoding=async, lazy and
- *     low fetch priority below the fold.
- * Serving: exact-body, salient-id, exact-token matches only; a
- * differing-body request (continuation/params) is never served cache.
- * Auth: ytcfg.data_ context+key; SAPISIDHASH with SAPISID cookie, else
- * only public ids (OLAK, MPRE, UC, FE, RD) served from prefetch.
- * Rejected: animation-only CSS, thumbnail downgrades, script blocking.
- */
-
 (function () {
     'use strict';
 
-    var VERSION = '1.0.3';
+    var VERSION = '1.0.4';
     var STORE_PREFIX = 'ytm-optimizer.';
     var PAGE_HANDLE = '__ytmOptimizer';
     var OWN_ORIGIN = 'https://music.youtube.com';
@@ -79,8 +57,6 @@
 
     function nowMs() { return Date.now(); }
     function isFiniteNumber(value) { return typeof value === 'number' && isFinite(value); }
-
-    // styles (document-start, toggleable)
 
     var BASE_STYLE_ID = 'ytm-optimizer-base-style';
 
@@ -126,8 +102,6 @@ ytmusic-player-bar {
         }, 100);
     }
     applyStyles();
-
-    // page-context API cache, prefetch, continuation
 
     var PAGE_CACHE_TTL = {
         browse: 90000,
@@ -584,7 +558,6 @@ ytmusic-player-bar {
             pendingContinuation = null;
         }
 
-        // Install: wrap fetch once, observe XHR, expose the handle.
         try { win.fetch = patchedFetch; } catch (err) {}
         try { win.fetch.__ytmOptimizerPatched = true; } catch (err) {}
         installXhrObserve();
@@ -613,8 +586,6 @@ ytmusic-player-bar {
     }
 
     var pageApi = installPagePatch();
-
-    // hover/focus intent prefetch (sandbox listeners)
 
     var intentTimer = null;
     var intentHref = null;
@@ -676,8 +647,6 @@ ytmusic-player-bar {
         }, { passive: true });
     } catch (err) {}
 
-    // near-bottom continuation prefetch
-
     var scrollThrottleAt = 0;
 
     function nearBottomOf(el) {
@@ -714,8 +683,6 @@ ytmusic-player-bar {
     try {
         document.addEventListener('scroll', checkContinuationScroll, { passive: true, capture: true });
     } catch (err) {}
-
-    // image hints
 
     var imgObserver = null;
     var imgScanQueued = false;
@@ -803,8 +770,6 @@ ytmusic-player-bar {
             else document.addEventListener('DOMContentLoaded', startObserve, { once: true });
         }
     } catch (err) {}
-
-    // player memory (volume, mute, rate)
 
     var KEY_VOLUME = 'volume';
     var KEY_MUTED = 'muted';
@@ -998,7 +963,6 @@ ytmusic-player-bar {
         }
     }
 
-    // Slow fallback poll (0.25/s); video events above carry track changes.
     setInterval(playerTick, 4000);
     try {
         document.addEventListener('pagehide', function () {

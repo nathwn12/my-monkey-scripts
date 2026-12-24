@@ -18,7 +18,6 @@ function parseHeader(code) {
   return { values, grants, body: code.slice(m[0].length) };
 }
 
-// Required keys are the keys every current header carries. @author
 // and @license appear in no header, so they are not required here.
 const REQUIRED = ['name', 'namespace', 'version', 'description', 'match', 'grant', 'run-at', 'updateURL', 'downloadURL'];
 

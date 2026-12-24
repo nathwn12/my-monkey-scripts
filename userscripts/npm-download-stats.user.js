@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        NPM Stats
 // @namespace   npm-download-stats
-// @version     1.1.3
+// @version     1.1.4
 // @description Adds last-month and all-time download counts to npm package pages.
 // @match       https://www.npmjs.com/package/*
 // @grant       GM_xmlhttpRequest
@@ -53,8 +53,6 @@
   function gmSet(k, v) {
     try { GM_setValue(k, v); return true; } catch (e) { return false; }
   }
-  // Shared cache reader for month, lifetime, and chunk entries.
-  // Unparseable JSON is cleared to '' as before; stored shapes stay compatible.
   function readEntry(key) {
     var raw = gmGet(key);
     if (typeof raw !== 'string' || raw === '') return null;
@@ -193,7 +191,6 @@
       });
     }, done);
   }
-  // Sum a range response, checking every day string against its position.
   function chunkSum(data, from, to) {
     if (!data || !Array.isArray(data.downloads)) return null;
     var list = data.downloads;
@@ -378,7 +375,6 @@
     panel.root.setAttribute('title', panel.label + ' unavailable. Retry after navigation or reload.');
     panel.root.setAttribute('data-npm-download-stats-state', 'retryable');
   }
-  // Show cached count first, then refresh when absent or stale.
   function fill(panel, cached, g, startFetch, onOk) {
     if (!panel) return;
     if (cached) setNum(panel, cached.count);
@@ -456,8 +452,6 @@
       observedTarget = target;
     } catch (e) { observer = null; observedTarget = null; }
   }
-  // Only sidebar subtree changes can reveal the weekly block; other
-  // mutations (chat, ads, counters) must not trigger a rescrape.
   function relevantNode(n) {
     if (!n || n.nodeType !== 1) return false;
     if (cachedSidebar && (n === cachedSidebar || cachedSidebar.contains(n))) return true;

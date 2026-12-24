@@ -1,10 +1,3 @@
-// Stub-DOM userscript harness for node:test guards.
-// Ported from the phase-1 measurement harness: El, storageStub,
-// callerLine, the timer registry, and the GM/media/XHR/document stubs
-// are kept verbatim in shape. The CLI, sampling, and JSON report are
-// replaced by loadScript() plus bounded drain/fire helpers.
-// Timers are recorded, never run on a real clock. Tests must assert
-// structure (delays, counts, call records), never wall-clock times.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -201,11 +194,6 @@ function makeContext(base, opts) {
   return { ctx, sandbox, reg, documentStub };
 }
 
-// Parse choice: in-process vm.Script compile (no child_process spawn).
-// loadScript(path, {url, seedStorage, headNull, confirmResult, seed})
-// `seed` runs before the script, with {document, sandbox, El, reg,
-// headEl, bodyEl, docEl}, so a test can seed a subtree or override
-// selector stubs for the init path it exercises.
 export function loadScript(scriptPath, opts = {}) {
   const absPath = path.isAbsolute(scriptPath) ? scriptPath : path.join(REPO_ROOT, scriptPath);
   const base = path.basename(absPath);
@@ -229,9 +217,6 @@ export function loadScript(scriptPath, opts = {}) {
   };
 }
 
-// Bounded drain. One tick runs each currently-active matching timer
-// once; intervals stay active unless their callback clears them.
-// Errors are collected on reg.errors, never swallowed silently.
 export function drainTimers(reg, { types = ['timeout', 'raf'], maxTicks = 1000 } = {}) {
   let drained = 0;
   for (let tick = 0; tick < maxTicks; tick++) {
@@ -270,5 +255,4 @@ export function fireListeners(reg, target, type, event = {}) {
 export function activeTimers(reg, type) {
   return [...reg.active.values()].filter((t) => !type || t.type === type);
 }
-
 

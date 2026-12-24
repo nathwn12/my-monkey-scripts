@@ -2,11 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCRIPTS, scriptById, readScriptSource } from './harness.mjs';
 
-// Static GM storage snapshot: key patterns are asserted in source,
-// because init only reads existing values (dynamic store is empty).
-// Patterns per Vale audit: kick 8 fixed keys, ytm prefixed
-// volume/muted/rate, npm lastMonth./lifetime./chunk. families,
-// tiktok tiktok-assist.volume, nyaa none, GM_deleteValue absent.
 function includesAll(code, needles, label) {
   for (const n of needles) assert.ok(code.includes(n), `${label} source must contain ${n}`);
 }

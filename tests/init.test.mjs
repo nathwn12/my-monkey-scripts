@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { SCRIPTS, loadScript, readScriptSource } from './harness.mjs';
 
-// Parse gate: in-process vm.Script compile (the harness choice stated
-// in harness.mjs loadScript), then a real stub-DOM load at the mapped
-// URL. No child_process, no wall-clock assertions.
 for (const s of SCRIPTS) {
   test(`parse+init: ${s.id} compiles, loads, no console.error`, () => {
     const code = readScriptSource(s);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Nyaa Multi-Copy
 // @namespace   nyaa-multi-copy
-// @version     1.2.3
+// @version     1.2.4
 // @description Select torrents and copy their magnet links (newline-joined) to the clipboard in one click on nyaa.si list pages.
 // @match       https://nyaa.si/*
 // @updateURL    https://raw.githubusercontent.com/nathwn12/my-monkey-scripts/main/userscripts/nyaa-multi-copy.user.js
@@ -182,8 +182,6 @@
     ts.checked += delta;
     checkedTotal += delta;
   }
-  // Called once when a checkbox is created; rebuilds skip existing
-  // records via _nyaaMcRecord so listeners never attach twice.
   function attachRowCheckbox(cb) {
     cb.addEventListener('click', stopEvent);
     cb.addEventListener('change', function (e) {
@@ -300,8 +298,6 @@
     if (rebuildTimer) clearTimeout(rebuildTimer);
     rebuildTimer = setTimeout(function () { rebuildTimer = null; buildAll(); }, 100);
   }
-  // Clipboard fallback chain kept in order: navigator.clipboard, then
-  // GM_setClipboard, then a temporary textarea with execCommand('copy').
   function copyText(text, onOk, onFail) {
     function viaTextarea() {
       return new Promise(function (resolve, reject) {
@@ -373,8 +369,6 @@
       flash('Copy failed', 1800);
     });
   });
-  // Only torrent-list tables matter; other page mutations must not
-  // trigger a full prune plus rebuild.
   function relevantNode(n) {
     if (!n || n.nodeType !== 1) return false;
     if (n.tagName === 'TABLE') {

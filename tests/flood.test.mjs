@@ -2,11 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCRIPTS, loadScript, fireObservers, drainTimers, El } from './harness.mjs';
 
-// Crash-guard only (honest scope): observer callbacks must tolerate
-// 200 rounds of foreign DIV additions without throwing and without
-// registering new timer work. The stub DOM returns no matches for
-// document queries, so this proves callback entry tolerance for
-// unrelated churn, not deep per-script scan work.
 for (const s of SCRIPTS) {
   test(`flood crash-guard: ${s.id} tolerates 200 foreign DIV rounds`, () => {
     const r = loadScript(s.rel, { url: s.url });

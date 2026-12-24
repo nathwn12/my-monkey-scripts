@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        TikTok Optimizer
 // @namespace   tiktok-assist
-// @version     1.2.8
+// @version     1.2.9
 // @description Volume memory, pause guard, and faster scrolling for TikTok.
 // @match       https://www.tiktok.com/*
 // @grant       GM_getValue
@@ -55,8 +55,6 @@
     if (intendedVideo && intendedVideo.isConnected === false) intendedVideo = null;
     return intendedVideo;
   }
-  // The container is looked up once and reused until it disconnects,
-  // instead of getElementById on every video check.
   function containerEl() {
     if (cachedContainer && cachedContainer.isConnected !== false) return cachedContainer;
     try { cachedContainer = document.getElementById('column-list-container'); }
@@ -193,8 +191,6 @@
     if (event.type === 'play') intendedVideo = video;
     resetVideo(video);
   }
-  // One query on the normal path. scan() re-checks isTikTokVideo per
-  // video, so the old empty-result fallback chain is not needed here.
   function collectVideos() {
     var container = containerEl();
     if (container && typeof container.querySelectorAll === 'function') {
@@ -236,7 +232,6 @@
         (node.id === 'column-list-container' || node.id.indexOf('media-card-') === 0)) {
       return true;
     }
-    // A leaf cannot contain a video; skip the descendant queries for it.
     if (node.children && node.children.length && typeof node.querySelector === 'function') {
       try {
         if (node.querySelector('video')) return true;
@@ -322,8 +317,6 @@
   function ensureStyle() {
     if (!ourStyle || ourStyle.isConnected === false) addStyle();
   }
-  // Pause guard: swallow pauses for the active video while the tab is
-  // hidden; every other pause goes straight to the original method.
   function patchPause() {
     HTMLMediaElement.prototype.pause = function () {
       try {
