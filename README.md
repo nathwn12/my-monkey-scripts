@@ -1,9 +1,15 @@
-# my-monkey-scripts
+<h1 align="center">my-monkey-scripts</h1>
 
-A collection of independent Tampermonkey userscripts. Each script lives in
-one file, uses vanilla JavaScript, and has no build step and no dependencies.
+<p align="center"><strong>Daily-driver Tampermonkey userscripts in vanilla JavaScript — one file each, no build step.</strong></p>
 
-## Install
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
+  <a href="https://github.com/nathwn12/my-monkey-scripts/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nathwn12/my-monkey-scripts/actions/workflows/ci.yml/badge.svg"></a>
+</p>
+
+Five independent userscripts: faster, better-remembering TikTok, Kick and YouTube Music; multi-copy magnet links on Nyaa; and npm download counts on package pages.
+
+## Quick Start
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. Open the raw URL of the script you want from the table below.
@@ -24,6 +30,12 @@ from the kept copy. The `@version` tag records the kept version.
 | Kick Optimizer | Position memory for recorded Kick videos, plus quality, volume, mute, and speed memory for live and recorded videos. | 1.2.8 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/kick-optimizer.user.js) |
 | YouTube Music Optimizer | API response cache and hover preload, player volume, mute, and rate memory, and image hints on music.youtube.com. | 1.0.4 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/ytm-optimizer.user.js) |
 | NPM Stats | Adds last-month and all-time download counts to npm package pages. | 1.1.4 | [Raw file](https://github.com/nathwn12/my-monkey-scripts/raw/main/userscripts/npm-download-stats.user.js) |
+
+## Platform notes
+
+- Any browser that supports Tampermonkey (Chrome, Edge, Firefox, Brave, Safari and others) — install the manager first, then the script.
+- Each script targets specific sites only; see the table's "What it does" column for which pages it runs on.
+- No build step and no dependencies: every script is a single `.user.js` file.
 
 ## Update behavior
 
@@ -59,3 +71,7 @@ scripts. See [AGENTS.md](AGENTS.md) for policy.
 - Repository: <https://github.com/nathwn12/my-monkey-scripts>
 - [Changelog](CHANGELOG.md)
 - [License](LICENSE) (MIT)
+
+## License
+
+MIT — see [LICENSE](LICENSE).
