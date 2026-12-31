@@ -58,6 +58,7 @@ the manager schedule.
 ## Development
 
 ```sh
+npm ci                 # install dev dependencies for the property tests
 node --test            # stub harness tests (parse, init, metadata, storage, regressions)
 node docs-check.mjs    # docs gate, report mode
 node docs-check.mjs --strict
